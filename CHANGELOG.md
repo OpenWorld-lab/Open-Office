@@ -1,0 +1,21 @@
+# Registro de decisões
+
+## 2026-12-15 — Decisões iniciais
+
+- **Tecnologia:** Tauri 2 + Rust no núcleo e SolidJS + TypeScript + Vite na interface. Rust puro (egui) e Electron foram descartados: egui dá trabalho demais para editor rico e planilha; Electron é pesado demais.
+- **Empacotamento:** um programa só, com várias janelas (launcher + uma janela por app), e não um programa por app.
+- **Primeira versão (v0.1):** launcher, open-notes e open-tasks. Word e Excel ficam para depois por causa dos formatos .docx/.xlsx.
+- **Sistemas:** Windows, Linux e macOS desde a v0.1. Desenvolvimento local no Windows; Linux e Mac validados no CI. Sem Docker.
+- **Dados:** SQLite único com FTS5, mais exportar/importar em Markdown (e .ics na agenda). Backup automático diário (7 últimos) e manual, com restauração.
+- **Login:** nenhum. O Mail vai guardar a senha do e-mail no cofre do sistema; o Teams usa chave do aparelho.
+- **Notes:** Markdown com prévia ao vivo (CodeMirror 6), e não blocos estilo Notion.
+- **Tasks:** listas com prazo, prioridade, lembrete e repetição, mais quadro Kanban.
+- **IA local:** fica para a v0.2, via Open-LLMs.
+- **Atualização:** automática pelo updater do Tauri, assinada, a partir das releases do GitHub.
+- **Testes:** cargo test, Vitest e Playwright, no GitHub Actions nos 3 sistemas.
+- **Trabalho:** uma sessão fazendo o código em sequência; agentes em paralelo só para revisão e testes.
+- **Licença:** MIT ou Apache 2.0, à escolha. **Repositório:** público desde já.
+- **Documentação:** Markdown em `./docs` e uma página do Open Office no site da Open World.
+- **API:** não há API HTTP (a interface fala com o núcleo por comandos do Tauri), então não há `openapis.yml` por enquanto.
+- **Nome:** mantido "Open Office" por decisão do dono do projeto, ciente do risco de confusão com a marca Apache OpenOffice.
+- **Ícones:** `brand/icons/*.png` gerados com IA no estilo fluido de 2025, com a inicial do nome do app numa placa (O, W, E, S, N, ✓, C, M, T). Letras e desenhos copiados de outros programas foram recusados para não violar marcas.
