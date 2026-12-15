@@ -80,4 +80,4 @@
 - **Paginação na tela:** os blocos inteiros vão para a folha seguinte quando não cabem, e o título vai junto com o começo do bloco seguinte. Bloco mais alto que uma folha atravessa a quebra. A quebra de linha do PDF é do pdfmake e pode diferir um pouco da tela.
 - **Uma janela, um documento:** abrir outro salva o atual antes. Documentos não entram na busca global (vivem fora do app).
 - **Gancho de teste:** com `open-office-e2e=1` no localStorage, a janela do Word expõe `window.__word.pdf(caminho)`, só para o teste de ponta a ponta exportar PDF sem a janela de salvar do sistema.
-- **Ainda não testado:** abrir no Microsoft Word um `.docx` salvo pelo Open Word, para conferir se a parte extra não causa aviso.
+- **Conferido no Microsoft Word:** um `.docx` salvo pelo Open Word (com a parte extra) abre sem aviso, com páginas, tabela, imagem, lista, alinhamento, cor, tamanho e fonte certos.
