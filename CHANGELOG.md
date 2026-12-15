@@ -48,3 +48,4 @@
 - **Backup manual:** salva só o banco (`.db`); as imagens das notas ficam em `anexos/` e precisam ser copiadas à parte. Restaurar guarda antes uma cópia do estado atual e recarrega todas as janelas.
 - **Ponta a ponta:** roda no Windows contra o app de verdade, ligando a porta de depuração do WebView2. Diálogos do sistema (salvar, abrir, confirmar) não entram nesse teste; backup e restauração são testados no núcleo.
 - **Bug corrigido:** abrir janela a partir de um comando síncrono do Tauri trava o app no Windows; `abrir_app` virou assíncrono. Achado pelo teste de ponta a ponta.
+- **Ponta a ponta no CI:** não conecta na máquina Windows do GitHub (tasks/001); o passo não bloqueia e o teste roda local antes de cada versão (passou 9 de 9 antes da v0.1.0).
