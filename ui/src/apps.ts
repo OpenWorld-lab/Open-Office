@@ -10,7 +10,7 @@ export type App = {
 export const APPS: App[] = [
   { id: "open-notes", nome: "Open Notes", descricao: "Anotações", pronto: true },
   { id: "open-tasks", nome: "Open Tasks", descricao: "Tarefas e Kanban", pronto: true },
-  { id: "open-word", nome: "Open Word", descricao: "Textos", pronto: false },
+  { id: "open-word", nome: "Open Word", descricao: "Textos", pronto: true },
   { id: "open-excel", nome: "Open Excel", descricao: "Planilhas", pronto: false },
   { id: "open-slides", nome: "Open Slides", descricao: "Apresentações", pronto: false },
   { id: "open-calendar", nome: "Open Calendar", descricao: "Agenda", pronto: true },

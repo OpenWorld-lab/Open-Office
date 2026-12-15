@@ -6,6 +6,7 @@ mod launcher;
 mod notes;
 mod paths;
 mod tasks;
+mod word;
 
 use base64::Engine;
 use serde::Serialize;
@@ -80,6 +81,18 @@ fn config_gravar(estado: St, chave: String, valor: String) -> Result<(), String>
 struct Item {
     tipo: String,
     id: i64,
+    /// Apps de arquivo (open-word): o caminho do arquivo.
+    caminho: Option<String>,
+}
+
+/// Codifica um texto para ir na URL da janela.
+fn na_url(s: &str) -> String {
+    s.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
 }
 
 fn mostrar(janela: &tauri::WebviewWindow) {
@@ -95,6 +108,7 @@ fn abrir_janela(app: &tauri::AppHandle, id: &str, item: Option<Item>) -> Result<
         "open-notes" => ("Open Notes", include_bytes!("../../brand/icons/open-notes.png")),
         "open-tasks" => ("Open Tasks", include_bytes!("../../brand/icons/open-tasks.png")),
         "open-calendar" => ("Open Calendar", include_bytes!("../../brand/icons/open-calendar.png")),
+        "open-word" => ("Open Word", include_bytes!("../../brand/icons/open-word.png")),
         _ => return Err("esse app ainda não está disponível".into()),
     };
     if let Some(janela) = app.get_webview_window(id) {
@@ -105,7 +119,7 @@ fn abrir_janela(app: &tauri::AppHandle, id: &str, item: Option<Item>) -> Result<
         return Ok(());
     }
     let url = match item {
-        Some(i) => format!("index.html?app={id}&tipo={}&item={}", i.tipo, i.id),
+        Some(i) => format!("index.html?app={id}&tipo={}&item={}{}", i.tipo, i.id, i.caminho.map(|c| format!("&caminho={}", na_url(&c))).unwrap_or_default()),
         None => format!("index.html?app={id}"),
     };
     WebviewWindowBuilder::new(app, id, WebviewUrl::App(url.into()))
@@ -123,13 +137,18 @@ fn abrir_janela(app: &tauri::AppHandle, id: &str, item: Option<Item>) -> Result<
 
 /// Assíncrono de propósito: criar janela num comando síncrono trava o app no Windows.
 #[tauri::command]
-async fn abrir_app(app: tauri::AppHandle, id: String, item_id: Option<i64>, tipo: Option<String>) -> Result<(), String> {
+async fn abrir_app(app: tauri::AppHandle, id: String, item_id: Option<i64>, tipo: Option<String>, caminho: Option<String>) -> Result<(), String> {
     let padrao = match id.as_str() {
         "open-notes" => "nota",
         "open-calendar" => "evento",
+        "open-word" => "arquivo",
         _ => "lista",
     };
-    let item = item_id.map(|i| Item { tipo: tipo.unwrap_or_else(|| padrao.into()), id: i });
+    let item = match (item_id, caminho) {
+        (_, Some(c)) => Some(Item { tipo: "arquivo".into(), id: 0, caminho: Some(c) }),
+        (Some(i), None) => Some(Item { tipo: tipo.unwrap_or_else(|| padrao.into()), id: i, caminho: None }),
+        (None, None) => None,
+    };
     abrir_janela(&app, &id, item)
 }
 // ---------- open-notes ----------
@@ -559,6 +578,72 @@ fn cal_dispensar(app: tauri::AppHandle, estado: St, evento_id: i64, ocorrencia: 
     Ok(())
 }
 
+// ---------- open-word ----------
+
+fn b64(bytes: &[u8]) -> String {
+    base64::engine::general_purpose::STANDARD.encode(bytes)
+}
+fn de_b64(s: &str) -> Result<Vec<u8>, String> {
+    base64::engine::general_purpose::STANDARD.decode(s).map_err(|_| "os dados chegaram corrompidos".to_string())
+}
+
+/// Lê um arquivo inteiro (documento ou imagem) em base64.
+#[tauri::command]
+async fn word_ler(caminho: PathBuf) -> Result<String, String> {
+    word::ler(&caminho).map(|b| b64(&b))
+}
+
+#[tauri::command]
+async fn word_gravar(caminho: PathBuf, base64: String, guardar_original: bool) -> Result<Option<String>, String> {
+    word::gravar(&caminho, &de_b64(&base64)?, guardar_original).map(|c| c.map(|p| p.display().to_string()))
+}
+
+#[tauri::command]
+async fn word_gravar_imagens(pasta: PathBuf, imagens: Vec<(String, String)>) -> Result<(), String> {
+    let imgs = imagens.into_iter().map(|(n, b)| de_b64(&b).map(|x| (n, x))).collect::<Result<Vec<_>, _>>()?;
+    word::gravar_imagens(&pasta, &imgs)
+}
+
+#[tauri::command]
+fn word_existe(caminho: PathBuf) -> bool {
+    caminho.is_file()
+}
+
+#[tauri::command]
+fn word_marcar_recente(estado: St, caminho: String, titulo: String) -> Result<(), String> {
+    word::marcar_recente(&*estado.banco()?, &caminho, &titulo, agora()).map_err(erro)
+}
+
+#[tauri::command]
+fn word_recentes(estado: St) -> Result<Vec<word::Recente>, String> {
+    word::recentes(&*estado.banco()?).map_err(erro)
+}
+
+#[tauri::command]
+fn word_esquecer(estado: St, caminho: String) -> Result<(), String> {
+    word::esquecer(&*estado.banco()?, &caminho).map_err(erro)
+}
+
+#[tauri::command]
+fn word_rascunhos(estado: St) -> Vec<word::Rascunho> {
+    word::rascunhos(&estado.home)
+}
+
+#[tauri::command]
+fn word_guardar_rascunho(estado: St, id: String, json: String) -> Result<(), String> {
+    word::guardar_rascunho(&estado.home, &id, &json)
+}
+
+#[tauri::command]
+fn word_ler_rascunho(estado: St, id: String) -> Result<String, String> {
+    word::ler_rascunho(&estado.home, &id)
+}
+
+#[tauri::command]
+fn word_apagar_rascunho(estado: St, id: String) -> Result<(), String> {
+    word::apagar_rascunho(&estado.home, &id)
+}
+
 // ---------- atualização ----------
 
 #[tauri::command]
@@ -841,6 +926,17 @@ pub fn run() {
             cal_avisos_na_tela,
             cal_adiar,
             cal_dispensar,
+            word_ler,
+            word_gravar,
+            word_gravar_imagens,
+            word_existe,
+            word_marcar_recente,
+            word_recentes,
+            word_esquecer,
+            word_rascunhos,
+            word_guardar_rascunho,
+            word_ler_rascunho,
+            word_apagar_rascunho,
         ])
         .build(tauri::generate_context!())
         .expect("erro ao abrir o Open Office")

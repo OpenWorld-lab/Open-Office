@@ -14,5 +14,6 @@
 | [010-testes.md](010-testes.md) | Testes e CI |
 | [011-apps-futuros.md](011-apps-futuros.md) | Rumo dos apps depois da v0.1 |
 | [012-open-calendar.md](012-open-calendar.md) | Agenda: eventos, repetição, lembretes, tarefas, .ics e assinaturas |
+| [013-open-word.md](013-open-word.md) | Editor de textos: .docx, .md, página A4 e PDF |
 | [PLAN.md](PLAN.md) | Fases de implementação |
-| [../database/sqlite/](../database/sqlite/) | Migrations do banco (001 a 004) |
+| [../database/sqlite/](../database/sqlite/) | Migrations do banco (001 a 005) |

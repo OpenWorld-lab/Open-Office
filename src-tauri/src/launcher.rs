@@ -11,6 +11,8 @@ pub struct Recente {
     pub item_id: i64,
     pub titulo: String,
     pub aberto_em: i64,
+    /// Para apps de arquivo (open-word): o caminho do arquivo.
+    pub caminho: Option<String>,
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -40,15 +42,17 @@ pub fn marcar_recente(c: &Connection, app: &str, item_id: i64, agora: i64) -> ru
 /// Recentes com o título atual; itens apagados ou na lixeira ficam de fora.
 pub fn recentes(c: &Connection) -> rusqlite::Result<Vec<Recente>> {
     let mut q = c.prepare(
-        "SELECT r.app, r.item_id, COALESCE(n.titulo, l.nome), r.aberto_em
+        "SELECT r.app, r.item_id, COALESCE(n.titulo, l.nome), r.aberto_em, NULL
          FROM recentes r
          LEFT JOIN notas n ON r.app = 'open-notes' AND n.id = r.item_id AND n.apagada_em IS NULL
          LEFT JOIN listas l ON r.app = 'open-tasks' AND l.id = r.item_id
          WHERE COALESCE(n.id, l.id) IS NOT NULL
-         ORDER BY r.aberto_em DESC LIMIT ?1",
+         UNION ALL
+         SELECT app, 0, titulo, aberto_em, caminho FROM arquivos_recentes
+         ORDER BY 4 DESC LIMIT ?1",
     )?;
     let linhas = q.query_map([LIMITE_RECENTES], |r| {
-        Ok(Recente { app: r.get(0)?, item_id: r.get(1)?, titulo: r.get(2)?, aberto_em: r.get(3)? })
+        Ok(Recente { app: r.get(0)?, item_id: r.get(1)?, titulo: r.get(2)?, aberto_em: r.get(3)?, caminho: r.get(4)? })
     })?;
     linhas.collect()
 }

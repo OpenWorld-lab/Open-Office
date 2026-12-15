@@ -70,3 +70,14 @@
 - **Semana começa no domingo.**
 - **Desenvolvimento em branch:** como cada push na `main` publica uma versão, apps novos são feitos numa branch e entram na `main` prontos e testados.
 - **Versão 0.2.0:** app novo sobe o número do meio.
+
+## 2026-12-16 — Open Word (v0.3.0)
+
+- **Escolhas do dono:** arquivos `.docx` no computador (não no banco), folha A4 com quebra de página e PDF gerado pelo app.
+- **Editor:** TipTap (ProseMirror). `.docx` é lido com mammoth e gravado com a biblioteca `docx`. PDF com pdfmake, usando as mesmas fontes do editor (Roboto, Roboto Serif e Roboto Mono, licença livre, em WOFF). As bibliotecas pesadas só carregam quando são usadas.
+- **Fidelidade:** o `.docx` salvo leva uma cópia exata do documento numa parte própria (`openword/documento.json`, com a impressão digital do `document.xml`). Se o arquivo foi mexido em outro programa, a cópia é ignorada e o `.docx` é convertido.
+- **Original guardado:** antes de sobrescrever pela primeira vez um `.docx` de outro programa, salva `nome (original).docx` ao lado.
+- **Paginação na tela:** os blocos inteiros vão para a folha seguinte quando não cabem, e o título vai junto com o começo do bloco seguinte. Bloco mais alto que uma folha atravessa a quebra. A quebra de linha do PDF é do pdfmake e pode diferir um pouco da tela.
+- **Uma janela, um documento:** abrir outro salva o atual antes. Documentos não entram na busca global (vivem fora do app).
+- **Gancho de teste:** com `open-office-e2e=1` no localStorage, a janela do Word expõe `window.__word.pdf(caminho)`, só para o teste de ponta a ponta exportar PDF sem a janela de salvar do sistema.
+- **Ainda não testado:** abrir no Microsoft Word um `.docx` salvo pelo Open Word, para conferir se a parte extra não causa aviso.

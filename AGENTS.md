@@ -20,6 +20,7 @@ As especificações em `./specs/` mandam em tudo. Código e documentação saem 
 @specs/010-testes.md
 @specs/011-apps-futuros.md
 @specs/012-open-calendar.md
+@specs/013-open-word.md
 
 ## Regras
 

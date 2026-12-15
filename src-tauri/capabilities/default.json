@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Permissões das janelas do Open Office",
-  "windows": ["main", "open-notes", "open-tasks", "open-calendar", "lembretes"],
+  "windows": ["main", "open-notes", "open-tasks", "open-calendar", "open-word", "lembretes"],
   "permissions": ["core:default", "dialog:default"]
 }

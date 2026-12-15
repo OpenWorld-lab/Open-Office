@@ -60,7 +60,7 @@ export default function Launcher() {
           <For each={recentes()}>
             {(r) => (
               <li>
-                <button class="recente" onClick={() => abrir(r.app, r.item_id, r.app === "open-tasks" ? "lista" : "nota")}>
+                <button class="recente" title={r.caminho ?? undefined} onClick={() => r.caminho ? api.abrirApp(r.app, null, null, r.caminho).catch(() => {}) : abrir(r.app, r.item_id, r.app === "open-tasks" ? "lista" : "nota")}>
                   <img src={icone(r.app)} alt="" />
                   <span class="titulo">{r.titulo || "Sem título"}</span>
                   <span class="meta">

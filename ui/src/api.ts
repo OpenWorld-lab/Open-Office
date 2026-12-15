@@ -10,7 +10,7 @@ export async function chamar<T>(comando: string, args: Record<string, unknown>, 
 }
 
 export type Info = { versao: string; pasta_dados: string; versao_banco: number };
-export type Recente = { app: string; item_id: number; titulo: string; aberto_em: number };
+export type Recente = { app: string; item_id: number; titulo: string; aberto_em: number; caminho: string | null };
 export type Achado = { app: string; item_id: number; titulo: string; trecho: string };
 
 export type Copia = { arquivo: string; dia: string; tamanho: number };
@@ -25,6 +25,6 @@ export const api = {
   buscar: (texto: string) => chamar<Achado[]>("buscar", { texto }, []),
   configLer: (chave: string) => chamar<string | null>("config_ler", { chave }, null),
   configGravar: (chave: string, valor: string) => chamar<void>("config_gravar", { chave, valor }, undefined),
-  abrirApp: (id: string, itemId: number | null = null, tipo: "nota" | "lista" | "tarefa" | "evento" | null = null) =>
-    chamar<void>("abrir_app", { id, itemId, tipo }, undefined),
+  abrirApp: (id: string, itemId: number | null = null, tipo: "nota" | "lista" | "tarefa" | "evento" | null = null, caminho: string | null = null) =>
+    chamar<void>("abrir_app", { id, itemId, tipo, caminho }, undefined),
 };

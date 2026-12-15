@@ -1,0 +1,433 @@
+// Converte o documento do editor (JSON do TipTap) para .docx, .md e PDF, e lê .docx (specs/013).
+import JSZip from "jszip";
+import {
+  AlignmentType, Document, ExternalHyperlink, HeadingLevel, ImageRun, LevelFormat, Packer, PageBreak, Paragraph,
+  ShadingType, Table, TableCell, TableRow, TextRun, WidthType, type ParagraphChild,
+} from "docx";
+import { LARGURA_UTIL } from "./pagina";
+
+export type Marca = { type: string; attrs?: Record<string, any> };
+export type No = { type: string; attrs?: Record<string, any>; content?: No[]; text?: string; marks?: Marca[] };
+
+export const PARTE_FIEL = "openword/documento.json";
+export const FONTES: Record<string, { nome: string; pdf: string }> = {
+  "Roboto": { nome: "Sem serifa", pdf: "Roboto" },
+  "Roboto Serif": { nome: "Com serifa", pdf: "RobotoSerif" },
+  "Roboto Mono": { nome: "Monoespaçada", pdf: "RobotoMono" },
+};
+const PT_POR_PX = 0.75;
+
+const marca = (n: No, t: string) => n.marks?.find((m) => m.type === t);
+const estilo = (n: No) => marca(n, "textStyle")?.attrs ?? {};
+const hex = (c?: string | null) => (c && /^#?[0-9a-f]{6}$/i.test(c) ? c.replace("#", "").toUpperCase() : undefined);
+const pt = (tam?: string | null) => (tam ? parseFloat(tam) * (tam.endsWith("px") ? PT_POR_PX : 1) : undefined);
+
+/** Texto puro do documento (para contar palavras e achar o título). */
+export function textoDe(n: No): string {
+  if (n.text) return n.text;
+  const sep = ["paragraph", "heading", "listItem", "taskItem", "tableCell", "tableHeader", "blockquote"].includes(n.type) ? "\n" : "";
+  return (n.content ?? []).map(textoDe).join(sep === "\n" ? " " : "") + sep;
+}
+export function contarPalavras(doc: No): number {
+  return (textoDe(doc).match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) ?? []).length;
+}
+/** Primeira linha com texto, para dar nome ao documento novo. */
+export function tituloDe(doc: No): string {
+  for (const b of doc.content ?? []) {
+    const t = textoDe(b).trim();
+    if (t) return t.slice(0, 80);
+  }
+  return "";
+}
+
+// ---------- imagens ----------
+
+export type Medida = { largura: number; altura: number };
+export async function medirImagem(src: string): Promise<Medida> {
+  return new Promise((ok) => {
+    const img = new Image();
+    img.onload = () => ok({ largura: img.naturalWidth || 400, altura: img.naturalHeight || 300 });
+    img.onerror = () => ok({ largura: 400, altura: 300 });
+    img.src = src;
+  });
+}
+function dadosDaImagem(src: string): { tipo: "png" | "jpg" | "gif" | "bmp"; bytes: Uint8Array } | null {
+  const m = /^data:image\/(png|jpe?g|gif|bmp);base64,(.+)$/i.exec(src);
+  if (!m) return null;
+  const bin = atob(m[2]);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return { tipo: m[1].toLowerCase().startsWith("jp") ? "jpg" : (m[1].toLowerCase() as "png" | "gif" | "bmp"), bytes };
+}
+/** Tamanho na página: a largura pedida (ou a natural), sem passar da largura útil. */
+export function tamanhoNaPagina(attrs: Record<string, any> | undefined, natural: Medida): Medida {
+  const pedida = Number(attrs?.width) || natural.largura;
+  const largura = Math.min(pedida, LARGURA_UTIL);
+  return { largura: Math.round(largura), altura: Math.round((largura * natural.altura) / Math.max(1, natural.largura)) };
+}
+
+// ---------- .docx ----------
+
+const ALINHAMENTO: Record<string, (typeof AlignmentType)[keyof typeof AlignmentType]> = {
+  left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED,
+};
+
+function runsDocx(nos: No[] | undefined, imagens: Map<string, Medida>, base: { italico?: boolean } = {}): ParagraphChild[] {
+  const saida: ParagraphChild[] = [];
+  for (const n of nos ?? []) {
+    if (n.type === "hardBreak") { saida.push(new TextRun({ text: "", break: 1 })); continue; }
+    if (n.type === "image") { const r = imagemDocx(n, imagens); if (r) saida.push(r); continue; }
+    if (n.type !== "text" || !n.text) continue;
+    const s = estilo(n);
+    const realce = marca(n, "highlight");
+    const run = new TextRun({
+      text: n.text,
+      bold: !!marca(n, "bold") || undefined,
+      italics: !!marca(n, "italic") || base.italico || undefined,
+      underline: marca(n, "underline") || marca(n, "link") ? {} : undefined,
+      strike: !!marca(n, "strike") || undefined,
+      color: hex(s.color) ?? (marca(n, "link") ? "1A56DB" : undefined),
+      shading: realce ? { type: ShadingType.CLEAR, fill: hex(realce.attrs?.color) ?? "FFF59D", color: "auto" } : undefined,
+      font: s.fontFamily || (marca(n, "code") ? "Roboto Mono" : undefined),
+      size: pt(s.fontSize) ? Math.round(pt(s.fontSize)! * 2) : undefined,
+    });
+    const link = marca(n, "link")?.attrs?.href;
+    saida.push(link ? new ExternalHyperlink({ link, children: [run] }) : run);
+  }
+  return saida;
+}
+
+function imagemDocx(n: No, imagens: Map<string, Medida>): ImageRun | null {
+  const d = dadosDaImagem(n.attrs?.src ?? "");
+  if (!d) return null;
+  const t = tamanhoNaPagina(n.attrs, imagens.get(n.attrs?.src) ?? { largura: 400, altura: 300 });
+  return new ImageRun({ type: d.tipo, data: d.bytes, transformation: { width: t.largura, height: t.altura } } as any);
+}
+
+function blocosDocx(nos: No[] | undefined, imagens: Map<string, Medida>, nivel = 0): (Paragraph | Table)[] {
+  const saida: (Paragraph | Table)[] = [];
+  for (const n of nos ?? []) {
+    const alinhamento = ALINHAMENTO[n.attrs?.textAlign ?? ""];
+    switch (n.type) {
+      case "paragraph":
+        saida.push(new Paragraph({ children: runsDocx(n.content, imagens), alignment: alinhamento, spacing: { after: 120 } }));
+        break;
+      case "heading": {
+        const h = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3][Math.min(2, (n.attrs?.level ?? 1) - 1)];
+        saida.push(new Paragraph({ heading: h, children: runsDocx(n.content, imagens), alignment: alinhamento }));
+        break;
+      }
+      case "blockquote":
+        for (const p of n.content ?? []) saida.push(new Paragraph({ children: runsDocx(p.content, imagens, { italico: true }), indent: { left: 720 }, spacing: { after: 120 } }));
+        break;
+      case "bulletList":
+      case "orderedList":
+      case "taskList":
+        for (const item of n.content ?? []) {
+          const [primeiro, ...resto] = item.content ?? [];
+          const prefixo = n.type === "taskList" ? [new TextRun({ text: item.attrs?.checked ? "☑ " : "☐ " })] : [];
+          saida.push(new Paragraph({
+            children: [...prefixo, ...runsDocx(primeiro?.content, imagens)],
+            numbering: n.type === "taskList" ? undefined : { reference: n.type === "orderedList" ? "numeros" : "marcadores", level: Math.min(nivel, 2) },
+            indent: n.type === "taskList" ? { left: 360 * (nivel + 1) } : undefined,
+          }));
+          saida.push(...blocosDocx(resto, imagens, nivel + 1));
+        }
+        break;
+      case "table": {
+        const linhas = (n.content ?? []).map((r) => new TableRow({
+          tableHeader: (r.content ?? []).every((c) => c.type === "tableHeader") || undefined,
+          children: (r.content ?? []).map((c) => new TableCell({
+            children: (blocosDocx(c.content, imagens) as Paragraph[]).length ? (blocosDocx(c.content, imagens) as Paragraph[]) : [new Paragraph("")],
+            shading: c.type === "tableHeader" ? { type: ShadingType.CLEAR, fill: "F1F3F5", color: "auto" } : undefined,
+          })),
+        }));
+        if (linhas.length) saida.push(new Table({ rows: linhas, width: { size: 100, type: WidthType.PERCENTAGE } }));
+        saida.push(new Paragraph(""));
+        break;
+      }
+      case "image": { const r = imagemDocx(n, imagens); if (r) saida.push(new Paragraph({ children: [r] })); break; }
+      case "horizontalRule":
+        saida.push(new Paragraph({ border: { bottom: { style: "single", size: 6, color: "BBBBBB", space: 1 } } as any }));
+        break;
+      case "quebraPagina":
+        saida.push(new Paragraph({ children: [new PageBreak()] }));
+        break;
+      case "codeBlock":
+        saida.push(new Paragraph({ children: [new TextRun({ text: textoDe(n), font: "Roboto Mono" })] }));
+        break;
+    }
+  }
+  return saida;
+}
+
+function imagensDe(n: No, acc: string[] = []): string[] {
+  if (n.type === "image" && n.attrs?.src) acc.push(n.attrs.src);
+  (n.content ?? []).forEach((c) => imagensDe(c, acc));
+  return acc;
+}
+
+async function sha256(texto: string): Promise<string> {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto));
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Gera o .docx e junta a cópia exata do documento (para reabrir sem perder nada). */
+export async function paraDocx(doc: No, titulo: string, medir: (src: string) => Promise<Medida> = medirImagem): Promise<Uint8Array> {
+  const imagens = new Map<string, Medida>();
+  for (const src of new Set(imagensDe(doc))) imagens.set(src, await medir(src));
+  const niveis = (formato: (typeof LevelFormat)[keyof typeof LevelFormat], textos: string[]) =>
+    textos.map((text, level) => ({ level, format: formato, text, alignment: AlignmentType.START, style: { paragraph: { indent: { left: 720 * (level + 1), hanging: 360 } } } }));
+  const documento = new Document({
+    creator: "Open Word",
+    title: titulo,
+    styles: { default: { document: { run: { font: "Roboto", size: 24 } } } },
+    numbering: {
+      config: [
+        { reference: "numeros", levels: niveis(LevelFormat.DECIMAL, ["%1.", "%2.", "%3."]) },
+        { reference: "marcadores", levels: niveis(LevelFormat.BULLET, ["•", "◦", "▪"]) },
+      ],
+    },
+    sections: [{
+      properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1417, bottom: 1417, left: 1417, right: 1417 } } },
+      children: blocosDocx(doc.content, imagens),
+    }],
+  });
+  const zip = await JSZip.loadAsync(await (await Packer.toBlob(documento)).arrayBuffer());
+  const xml = await zip.file("word/document.xml")!.async("string");
+  zip.file(PARTE_FIEL, JSON.stringify({ versao: 1, hash: await sha256(xml), doc }));
+  const tipos = await zip.file("[Content_Types].xml")!.async("string");
+  if (!tipos.includes('Extension="json"')) zip.file("[Content_Types].xml", tipos.replace("<Types ", "<Types ").replace(/(<Types[^>]*>)/, '$1<Default Extension="json" ContentType="application/json"/>'));
+  return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+}
+
+/** Lê um .docx: a cópia exata se o arquivo não foi mexido fora; senão converte. */
+export async function deDocx(bytes: Uint8Array): Promise<{ doc?: No; html?: string; fiel: boolean }> {
+  const zip = await JSZip.loadAsync(bytes);
+  const fiel = zip.file(PARTE_FIEL);
+  const xml = await zip.file("word/document.xml")?.async("string");
+  if (!xml) throw new Error("esse arquivo não é um documento .docx");
+  if (fiel) {
+    try {
+      const j = JSON.parse(await fiel.async("string"));
+      if (j?.doc && j.hash === (await sha256(xml))) return { doc: j.doc, fiel: true };
+    } catch { /* segue para a conversão */ }
+  }
+  const mammoth = (await import("mammoth/mammoth.browser.js")).default as any;
+  const r = await mammoth.convertToHtml(
+    { arrayBuffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) },
+    { convertImage: mammoth.images.imgElement((img: any) => img.read("base64").then((b: string) => ({ src: `data:${img.contentType};base64,${b}` }))) },
+  );
+  return { html: r.value, fiel: false };
+}
+
+// ---------- .md ----------
+
+/** O leitor de Markdown não entende "- [ ]": transforma esses itens em lista de tarefas. */
+export function tarefasDoMarkdown(html: string): string {
+  return html.replace(/<ul>((?:(?!<\/?ul>)[\s\S])*?)<\/ul>/g, (lista, itens: string) => {
+    if (!/<li>(?:<p>)?\[[ xX]\]\s/.test(itens)) return lista;
+    const novos = itens.replace(/<li>(<p>)?\[([ xX])\]\s/g, (_m, p, x) => `<li data-type="taskItem" data-checked="${x.trim() ? "true" : "false"}">${p ?? ""}`);
+    return `<ul data-type="taskList">${novos}</ul>`;
+  });
+}
+
+function inlineMd(nos: No[] | undefined, imagens: (src: string, alt: string) => string): string {
+  return (nos ?? []).map((n) => {
+    if (n.type === "hardBreak") return "  \n";
+    if (n.type === "image") return imagens(n.attrs?.src ?? "", n.attrs?.alt ?? "");
+    if (n.type !== "text") return "";
+    let t = (n.text ?? "").replace(/([\\`*_[\]#<>])/g, "\\$1");
+    if (marca(n, "code")) t = "`" + (n.text ?? "") + "`";
+    if (marca(n, "bold")) t = `**${t}**`;
+    if (marca(n, "italic")) t = `*${t}*`;
+    if (marca(n, "strike")) t = `~~${t}~~`;
+    const link = marca(n, "link")?.attrs?.href;
+    if (link) t = `[${t}](${link})`;
+    return t;
+  }).join("");
+}
+
+/** Markdown do documento. As imagens viram arquivos em `pasta/` (devolvidas em base64). */
+export function paraMarkdown(doc: No, pasta: string): { md: string; imagens: [string, string][] } {
+  const imagens: [string, string][] = [];
+  const img = (src: string, alt: string) => {
+    const m = /^data:image\/([a-z+]+);base64,(.+)$/i.exec(src);
+    if (!m) return src ? `![${alt}](${src})` : "";
+    const nome = `imagem-${imagens.length + 1}.${m[1].replace("jpeg", "jpg").replace("svg+xml", "svg")}`;
+    imagens.push([nome, m[2]]);
+    return `![${alt}](${encodeURI(pasta)}/${nome})`;
+  };
+  const bloco = (n: No, recuo = ""): string => {
+    switch (n.type) {
+      case "paragraph": return recuo + inlineMd(n.content, img);
+      case "heading": return "#".repeat(n.attrs?.level ?? 1) + " " + inlineMd(n.content, img);
+      case "blockquote": return (n.content ?? []).map((c) => bloco(c)).join("\n\n").split("\n").map((l) => "> " + l).join("\n");
+      case "bulletList": case "orderedList": case "taskList":
+        return (n.content ?? []).map((item, i) => {
+          const marcador = n.type === "orderedList" ? `${(n.attrs?.start ?? 1) + i}. ` : n.type === "taskList" ? `- [${item.attrs?.checked ? "x" : " "}] ` : "- ";
+          const [primeiro, ...resto] = item.content ?? [];
+          const sub = resto.map((r) => bloco(r, recuo + "  ")).join("\n");
+          return recuo + marcador + inlineMd(primeiro?.content, img) + (sub ? "\n" + sub : "");
+        }).join("\n");
+      case "table": {
+        const linhas = (n.content ?? []).map((r) => (r.content ?? []).map((c) => (c.content ?? []).map((p) => inlineMd(p.content, img)).join(" ").replace(/\|/g, "\\|").replace(/\n/g, " ")));
+        if (!linhas.length) return "";
+        const cols = Math.max(...linhas.map((l) => l.length));
+        const fmt = (l: string[]) => "| " + Array.from({ length: cols }, (_, i) => l[i] ?? "").join(" | ") + " |";
+        return [fmt(linhas[0]), "| " + Array(cols).fill("---").join(" | ") + " |", ...linhas.slice(1).map(fmt)].join("\n");
+      }
+      case "image": return img(n.attrs?.src ?? "", n.attrs?.alt ?? "");
+      case "horizontalRule": return "---";
+      case "quebraPagina": return "<!-- quebra de página -->";
+      case "codeBlock": return "```\n" + textoDe(n).replace(/\n$/, "") + "\n```";
+      default: return "";
+    }
+  };
+  const md = (doc.content ?? []).map((n) => bloco(n)).filter((b) => b !== "").join("\n\n") + "\n";
+  return { md, imagens };
+}
+
+/** O que o .md não guarda: para avisar antes de salvar nesse formato. */
+export function perdeNoMarkdown(doc: No): boolean {
+  let perde = false;
+  const ver = (n: No) => {
+    if (n.attrs?.textAlign && n.attrs.textAlign !== "left") perde = true;
+    if (n.marks?.some((m) => ["underline", "highlight"].includes(m.type) || (m.type === "textStyle" && Object.values(m.attrs ?? {}).some(Boolean)))) perde = true;
+    (n.content ?? []).forEach(ver);
+  };
+  ver(doc);
+  return perde;
+}
+
+// ---------- PDF (pdfmake) ----------
+
+const TAM_TITULO = [0, 22, 17, 14];
+
+function runsPdf(nos: No[] | undefined, base: Record<string, any> = {}): any[] {
+  const saida: any[] = [];
+  for (const n of nos ?? []) {
+    if (n.type === "hardBreak") { saida.push({ text: "\n" }); continue; }
+    if (n.type !== "text" || !n.text) continue;
+    const s = estilo(n);
+    const dec = [marca(n, "underline") || marca(n, "link") ? "underline" : null, marca(n, "strike") ? "lineThrough" : null].filter(Boolean);
+    saida.push({
+      ...base,
+      text: n.text,
+      bold: !!marca(n, "bold") || base.bold || undefined,
+      italics: !!marca(n, "italic") || base.italics || undefined,
+      decoration: dec.length > 1 ? dec : dec[0] ?? undefined,
+      color: s.color || (marca(n, "link") ? "#1a56db" : base.color),
+      background: marca(n, "highlight") ? marca(n, "highlight")!.attrs?.color || "#fff59d" : undefined,
+      font: FONTES[s.fontFamily]?.pdf ?? (marca(n, "code") ? "RobotoMono" : base.font),
+      fontSize: pt(s.fontSize) ?? base.fontSize,
+      link: marca(n, "link")?.attrs?.href,
+    });
+  }
+  return saida.length ? saida : [{ text: " " }];
+}
+
+function blocosPdf(nos: No[] | undefined, imagens: Map<string, Medida>): any[] {
+  const saida: any[] = [];
+  for (const n of nos ?? []) {
+    const alignment = n.attrs?.textAlign && n.attrs.textAlign !== "left" ? n.attrs.textAlign : undefined;
+    switch (n.type) {
+      case "paragraph":
+        if ((n.content ?? []).length === 1 && n.content![0].type === "image") { saida.push(...blocosPdf(n.content, imagens)); break; }
+        saida.push({ text: runsPdf(n.content), alignment, margin: [0, 0, 0, 6] });
+        break;
+      case "heading": {
+        const nv = Math.min(3, n.attrs?.level ?? 1);
+        saida.push({ text: runsPdf(n.content, { bold: true, fontSize: TAM_TITULO[nv] }), alignment, margin: [0, nv === 1 ? 10 : 8, 0, 6] });
+        break;
+      }
+      case "blockquote":
+        saida.push({ stack: blocosPdf(n.content, imagens), margin: [18, 2, 0, 6], color: "#555555", italics: true });
+        break;
+      case "bulletList": case "orderedList": case "taskList": {
+        const itens = (n.content ?? []).map((item) => {
+          const conteudo = blocosPdf(item.content, imagens);
+          if (n.type === "taskList" && item.attrs?.checked) conteudo.forEach((c) => { c.decoration = "lineThrough"; c.color = "#888888"; });
+          return { stack: conteudo };
+        });
+        saida.push(n.type === "orderedList" ? { ol: itens, start: n.attrs?.start ?? 1, margin: [0, 0, 0, 6] }
+          : { ul: itens, type: n.type === "taskList" ? "square" : undefined, margin: [0, 0, 0, 6] });
+        break;
+      }
+      case "table": {
+        const linhas = n.content ?? [];
+        if (!linhas.length) break;
+        const cols = Math.max(...linhas.map((r) => (r.content ?? []).length));
+        const cab = linhas.findIndex((r) => !(r.content ?? []).every((c) => c.type === "tableHeader"));
+        saida.push({
+          table: {
+            headerRows: Math.max(0, cab === -1 ? linhas.length : cab),
+            widths: Array(cols).fill("*"),
+            body: linhas.map((r) => Array.from({ length: cols }, (_, i) => {
+              const c = (r.content ?? [])[i];
+              return { stack: c ? blocosPdf(c.content, imagens) : [""], fillColor: c?.type === "tableHeader" ? "#f1f3f5" : undefined, bold: c?.type === "tableHeader" || undefined };
+            })),
+          },
+          layout: { hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => "#bbbbbb", vLineColor: () => "#bbbbbb", paddingLeft: () => 5, paddingRight: () => 5, paddingTop: () => 3, paddingBottom: () => 1 },
+          margin: [0, 2, 0, 8],
+        });
+        break;
+      }
+      case "image": {
+        const src = n.attrs?.src ?? "";
+        if (!/^data:image\/(png|jpe?g);/i.test(src)) break;
+        const t = tamanhoNaPagina(n.attrs, imagens.get(src) ?? { largura: 400, altura: 300 });
+        saida.push({ image: src, width: t.largura * PT_POR_PX, margin: [0, 2, 0, 6] });
+        break;
+      }
+      case "horizontalRule":
+        saida.push({ canvas: [{ type: "line", x1: 0, y1: 0, x2: LARGURA_UTIL * PT_POR_PX, y2: 0, lineWidth: 0.5, lineColor: "#bbbbbb" }], margin: [0, 6, 0, 8] });
+        break;
+      case "quebraPagina":
+        saida.push({ text: "", pageBreak: "after" });
+        break;
+      case "codeBlock":
+        saida.push({ text: textoDe(n), font: "RobotoMono", fontSize: 10, background: "#f1f3f5", margin: [0, 0, 0, 6] });
+        break;
+    }
+  }
+  return saida;
+}
+
+/** Definição do PDF: A4, margens de 2,5 cm, as fontes do editor. */
+export function definicaoPdf(doc: No, titulo: string, imagens: Map<string, Medida>): any {
+  return {
+    pageSize: "A4",
+    pageMargins: [70.87, 70.87, 70.87, 70.87],
+    info: { title: titulo, creator: "Open Word" },
+    defaultStyle: { font: "Roboto", fontSize: 12, lineHeight: 1.25 },
+    content: blocosPdf(doc.content, imagens),
+  };
+}
+
+/** Imagens que o PDF não aceita (gif, webp…) viram PNG. */
+async function paraPng(src: string): Promise<string> {
+  if (/^data:image\/(png|jpe?g);/i.test(src)) return src;
+  return new Promise((ok) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      c.getContext("2d")!.drawImage(img, 0, 0);
+      ok(c.toDataURL("image/png"));
+    };
+    img.onerror = () => ok("");
+    img.src = src;
+  });
+}
+
+export async function paraPdf(doc: No, titulo: string): Promise<Uint8Array> {
+  const troca = new Map<string, string>();
+  for (const src of new Set(imagensDe(doc))) troca.set(src, await paraPng(src));
+  const trocar = (n: No): No => ({ ...n, attrs: n.type === "image" ? { ...n.attrs, src: troca.get(n.attrs?.src) ?? "" } : n.attrs, content: n.content?.map(trocar) });
+  const d2 = trocar(doc);
+  const imagens = new Map<string, Medida>();
+  for (const src of new Set(imagensDe(d2))) if (src) imagens.set(src, await medirImagem(src));
+  const { gerarPdf } = await import("./pdfmake");
+  return gerarPdf(definicaoPdf(d2, titulo, imagens));
+}

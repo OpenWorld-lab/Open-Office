@@ -1,6 +1,6 @@
 # Open Office
 
-Notas, tarefas, agenda e, aos poucos, textos, planilhas, apresentações, agenda, e-mail e conversas. Leve, funciona sem internet, sem conta e sem coletar nada: seus dados ficam no seu computador.
+Notas, tarefas, agenda, textos e, aos poucos, textos, planilhas, apresentações, agenda, e-mail e conversas. Leve, funciona sem internet, sem conta e sem coletar nada: seus dados ficam no seu computador.
 
 ![Launcher do Open Office](docs/imagens/launcher-busca.png)
 
@@ -9,13 +9,15 @@ Notas, tarefas, agenda e, aos poucos, textos, planilhas, apresentações, agenda
 - **Open Notes:** anotações em Markdown com prévia ao vivo, pastas, etiquetas, histórico de versões, lixeira, imagens coladas e exportação para `.md`.
 - **Open Tasks:** listas, "Hoje", prazos, lembretes, repetição, subtarefas e quadro Kanban.
 - **Open Calendar:** Mês, Semana e Dia, eventos que repetem, lembretes, tarefas com prazo no calendário, importar e exportar `.ics` e assinar calendários por link.
+- **Open Word:** textos em folha A4 com quebra de página, tabelas, imagens e listas; abre e salva `.docx` e `.md` e exporta PDF.
 - **Launcher:** busca em tudo com `Ctrl+K`, recentes, tema claro e escuro, backup diário e restauração.
 
 ![Open Notes](docs/imagens/notes.png)
 ![Open Tasks](docs/imagens/tasks-quadro.png)
 ![Open Calendar](docs/imagens/calendar.png)
+![Open Word](docs/imagens/word.png)
 
-Em breve: Open Word, Open Excel, Open Slides, Open Mail e Open Teams.
+Em breve: Open Excel, Open Slides, Open Mail e Open Teams.
 
 ## Instalar
 

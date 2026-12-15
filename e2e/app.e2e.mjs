@@ -3,7 +3,9 @@
 // Uso: npx tauri build --debug --no-bundle && npm run e2e
 import { chromium } from "playwright-core";
 import { spawn } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync, existsSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, existsSync, writeFileSync, readFileSync } from "node:fs";
+import { Document, Packer, Paragraph, TextRun, HeadingLevel } from "docx";
+import JSZip from "jszip";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -149,7 +151,60 @@ try {
     await esperar(1000);
     ok("Adiar tira o lembrete da janelinha", (await lemb2.locator(".lembrete:has-text('Consulta no dentista')").count()) === 0);
   }
-} catch (e) {
+
+  // 8. Open Word: .docx de outro programa, .md, documento novo com várias páginas e PDF
+  const docxFora = join(home, "Relatório externo.docx");
+  const externo = new Document({ sections: [{ children: [
+    new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun("Relatório trimestral")] }),
+    new Paragraph({ children: [new TextRun({ text: "Vendas subiram ", bold: true }), new TextRun("no último trimestre.")] }),
+  ] }] });
+  writeFileSync(docxFora, Buffer.from(await Packer.toBuffer(externo)));
+  const mdArq = join(home, "anotações.md");
+  writeFileSync(mdArq, "# Lista da reunião\n\nTexto com **destaque**.\n\n| Item | Dono |\n|---|---|\n| Orçamento | Ana |\n");
+  await launcher.evaluate((c) => window.__TAURI_INTERNALS__.invoke("abrir_app", { id: "open-word", itemId: null, tipo: null, caminho: c }), docxFora);
+  const word = await janela((u) => u.includes("app=open-word"));
+  await word.waitForSelector(".texto-doc h1", { timeout: 15000 }).catch(() => {});
+  ok("Word abre .docx de outro programa", (await word.locator(".texto-doc h1").innerText().catch(() => "")) === "Relatório trimestral" && (await word.locator(".texto-doc strong").count()) >= 1);
+  ok("e avisa que veio de outro programa", (await word.locator(".faixa-word").count()) === 1);
+  await word.click(".texto-doc p >> nth=-1");
+  await word.keyboard.press("End");
+  await word.keyboard.type(" Editado no Open Word.");
+  await esperar(2500);
+  const zipFora = await JSZip.loadAsync(readFileSync(docxFora));
+  ok("salvou sozinho no .docx com a cópia exata", !!zipFora.file("openword/documento.json") && (await zipFora.file("word/document.xml").async("string")).includes("Editado no Open Word"));
+  ok("e guardou o original ao lado", existsSync(join(home, "Relatório externo (original).docx")));
+
+  await launcher.evaluate((c) => window.__TAURI_INTERNALS__.invoke("abrir_app", { id: "open-word", itemId: null, tipo: null, caminho: c }), mdArq);
+  await word.waitForSelector(".texto-doc table", { timeout: 10000 }).catch(() => {});
+  ok("abre .md com tabela", (await word.locator(".texto-doc th").first().innerText().catch(() => "")) === "Item");
+  await word.click(".texto-doc h1");
+  await word.keyboard.press("End");
+  await word.keyboard.type(" (revisada)");
+  await esperar(2500);
+  ok("salva de volta no .md", readFileSync(mdArq, "utf8").includes("# Lista da reunião (revisada)") && readFileSync(mdArq, "utf8").includes("| Orçamento | Ana |"));
+
+  await word.click("button[aria-label='Voltar para o início']");
+  await word.waitForSelector(".inicio-word");
+  ok("recentes do Word mostram os dois arquivos", (await word.locator(".lista-docs .t").allInnerTexts()).join("|").includes("anotações.md"));
+  await word.click(".cartao-novo:has-text('Documento em branco')");
+  await word.waitForSelector(".texto-doc");
+  await word.click(".texto-doc");
+  for (let i = 0; i < 45; i++) await word.keyboard.type(`Parágrafo ${i + 1} do documento novo, com texto suficiente para ocupar uma linha inteira da folha.\n`, { delay: 0 });
+  await esperar(2500);
+  const rodape = await word.locator(".rodape-word").innerText();
+  ok("documento longo passa para a segunda página", /[2-9] páginas/.test(rodape));
+  ok("documento novo vira rascunho salvo", existsSync(join(home, "rascunhos")) && readdirSync(join(home, "rascunhos")).some((f) => f.endsWith(".json")));
+  const pdf = join(home, "saida.pdf");
+  await word.evaluate(() => localStorage.setItem("open-office-e2e", "1"));
+  await word.reload(); // a janela reabre o arquivo que está no endereço dela
+  await word.waitForSelector(".texto-doc h1", { timeout: 15000 });
+  await esperar(500);
+  await word.evaluate((c) => window.__word.pdf(c), pdf).catch((e) => console.log("pdf:", e.message));
+  const bytesPdf = existsSync(pdf) ? readFileSync(pdf) : Buffer.alloc(0);
+  ok("exporta PDF de verdade com as fontes", bytesPdf.subarray(0, 4).toString() === "%PDF" && bytesPdf.length > 5000 && bytesPdf.includes("Roboto"));
+  await launcher.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await esperar(800);
+  ok("recentes do launcher mostram o documento", (await launcher.locator(".recentes").innerText().catch(() => "")).includes("anotações"));} catch (e) {
   ok(`sem erro inesperado (${e.message})`, false);
 } finally {
   await browser?.close().catch(() => {});

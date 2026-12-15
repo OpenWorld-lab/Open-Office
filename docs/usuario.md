@@ -75,3 +75,22 @@ Para os lembretes chegarem com as janelas fechadas, deixe ligada a opção "Cont
 - **Lembretes:** na hora, chega a notificação do sistema e o evento aparece na janelinha de lembretes com "Adiar 10 min", "Abrir" e "Dispensar".
 
 ![Novo evento que repete toda semana](imagens/calendar-evento.png)
+
+## Open Word
+
+![Open Word com um relatório](imagens/word.png)
+
+- **Arquivos de verdade:** o Open Word abre e salva arquivos `.docx` e `.md` em qualquer pasta, que também abrem em outros editores de texto.
+- **Salvar:** é automático, 1 segundo depois de parar de digitar. `Ctrl+S` salva na hora e "Salvar como" (`Ctrl+Shift+S`) muda o arquivo ou o formato.
+- **Documento novo** (`Ctrl+N`): fica como rascunho dentro do Open Office até você escolher onde salvar. Os rascunhos aparecem na tela inicial.
+- **Arquivos de outros programas:** textos, títulos, listas, tabelas e imagens entram; fontes, cores e alinhamento podem mudar. Na primeira vez que salva, o original fica guardado ao lado, como `nome (original).docx`. Os arquivos salvos pelo Open Word reabrem sem perder nada.
+- **Página A4:** você vê as folhas como vão sair impressas. `Ctrl+Enter` força uma nova página.
+- **Formatação:**
+  - estilos (Normal, Título 1 a 3, Citação), fonte, tamanho, negrito, itálico, sublinhado, tachado, cor e marca-texto;
+  - alinhamento e listas (com marcador, numeradas e de tarefas);
+  - link, imagem (inserir, colar ou arrastar), tabela (com botões para linhas, colunas e cabeçalho) e limpar formatação.
+- **PDF** (`Ctrl+P`): gerado pelo próprio Open Office, em A4, com as mesmas fontes.
+- **Zoom** de 50% a 200% na barra de baixo, que também mostra páginas, palavras e se está salvo.
+- **Markdown:** ao salvar em `.md`, as imagens vão para a pasta `nome_imagens/`. Se o documento tiver cor, alinhamento, fonte ou sublinhado, o app avisa que isso se perde.
+
+![PDF exportado](imagens/word-pdf.png)

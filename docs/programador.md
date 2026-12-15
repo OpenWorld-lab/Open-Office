@@ -12,10 +12,13 @@ src-tauri/src/
   notes.rs      open-notes: pastas, notas, versões, lixeira, anexos, .md
   tasks.rs      open-tasks: listas, tarefas, Kanban, repetição, lembretes, .md
   calendar.rs   open-calendar: agendas, eventos, RRULE, lembretes, .ics, assinaturas
+  word.rs       open-word: ler e gravar arquivos com segurança, rascunhos, recentes de arquivos
   backup.rs     backup diário/manual e restauração
   atualizar.rs  updater (liga só quando src-tauri/updater.pub tem a chave)
 ui/src/
-  launcher/  notes/  tasks/  calendar/  kit/ (tokens do Open-Build, tema, ícones)
+  launcher/  notes/  tasks/  calendar/  word/  kit/ (tokens do Open-Build, tema, ícones)
+  word/converter.ts   documento <-> .docx (docx + mammoth), .md e PDF (pdfmake)
+  word/pagina.ts      conta da folha A4: onde cada bloco cai
 database/sqlite/  migrations numeradas (001, 002, 003…)
 e2e/              teste de ponta a ponta contra o app de verdade
 ```

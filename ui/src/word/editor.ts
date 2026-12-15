@@ -1,0 +1,164 @@
+// O editor do Open Word: TipTap + folha A4 com quebra de página (specs/013).
+import { Editor, Extension, Node } from "@tiptap/core";
+import StarterKit from "@tiptap/starter-kit";
+import { Color, FontFamily, FontSize, TextStyle } from "@tiptap/extension-text-style";
+import Highlight from "@tiptap/extension-highlight";
+import TextAlign from "@tiptap/extension-text-align";
+import Image from "@tiptap/extension-image";
+import { TableKit } from "@tiptap/extension-table";
+import TaskList from "@tiptap/extension-task-list";
+import TaskItem from "@tiptap/extension-task-item";
+import Placeholder from "@tiptap/extension-placeholder";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { paginar, type Bloco } from "./pagina";
+
+/** Quebra de página manual (Ctrl+Enter). */
+export const QuebraPagina = Node.create({
+  name: "quebraPagina",
+  group: "block",
+  atom: true,
+  selectable: true,
+  parseHTML: () => [{ tag: "div[data-quebra]" }],
+  renderHTML: () => ["div", { "data-quebra": "", class: "quebra-pagina" }],
+  addKeyboardShortcuts() {
+    return { "Mod-Enter": () => this.editor.chain().insertContent({ type: "quebraPagina" }).focus().run() };
+  },
+});
+
+const chave = new PluginKey<{ espacos: number[] }>("paginacao");
+
+/** Mede os blocos e empurra para a folha seguinte o que não cabe no fim da folha. */
+export const Paginacao = Extension.create<{ aoPaginar: (paginas: number) => void }>({
+  name: "paginacao",
+  addOptions: () => ({ aoPaginar: () => {} }),
+  addProseMirrorPlugins() {
+    const aoPaginar = this.options.aoPaginar;
+    let quadro = 0;
+    return [
+      new Plugin({
+        key: chave,
+        state: {
+          init: () => ({ espacos: [] as number[] }),
+          apply: (tr, v) => tr.getMeta(chave) ?? v,
+        },
+        props: {
+          decorations(state) {
+            const { espacos } = chave.getState(state)!;
+            const decos: Decoration[] = [];
+            let i = 0;
+            state.doc.forEach((_, pos) => {
+              const h = espacos[i++] ?? 0;
+              if (h > 0) {
+                decos.push(Decoration.widget(pos, () => {
+                  const d = document.createElement("div");
+                  d.className = "espaco-pagina";
+                  d.style.height = `${h}px`;
+                  d.contentEditable = "false";
+                  return d;
+                }, { side: -1, key: `esp-${pos}-${h}`, ignoreSelection: true }));
+              }
+            });
+            return DecorationSet.create(state.doc, decos);
+          },
+        },
+        view: (view) => {
+          const medir = () => {
+            quadro = 0;
+            const blocos: Bloco[] = [];
+            view.state.doc.forEach((no, pos) => {
+              const el = view.nodeDOM(pos) as HTMLElement | null;
+              const estilo = el ? getComputedStyle(el) : null;
+              blocos.push({
+                altura: el ? el.offsetHeight + parseFloat(estilo!.marginBottom || "0") + parseFloat(estilo!.marginTop || "0") : 0,
+                quebraDepois: no.type.name === "quebraPagina",
+                comProximo: no.type.name === "heading",
+              });
+            });
+            const r = paginar(blocos);
+            const atuais = chave.getState(view.state)!.espacos;
+            aoPaginar(r.paginas);
+            if (r.espacos.length !== atuais.length || r.espacos.some((e, i) => Math.abs(e - atuais[i]) > 1)) {
+              view.dispatch(view.state.tr.setMeta(chave, { espacos: r.espacos }).setMeta("addToHistory", false));
+            }
+          };
+          const agendar = () => { if (!quadro) quadro = requestAnimationFrame(medir); };
+          agendar();
+          const fontes = () => agendar();
+          document.fonts?.addEventListener?.("loadingdone", fontes);
+          return {
+            update: (v, antes) => { if (!v.state.doc.eq(antes.doc)) agendar(); },
+            destroy: () => { cancelAnimationFrame(quadro); document.fonts?.removeEventListener?.("loadingdone", fontes); },
+          };
+        },
+      }),
+    ];
+  },
+});
+
+/** Imagem colada ou arrastada entra no documento (gif e webp viram PNG para o PDF). */
+export function lerImagem(arquivo: File): Promise<string> {
+  return new Promise((ok, erro) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const url = String(r.result);
+      if (/^data:image\/(png|jpe?g);/i.test(url)) return ok(url);
+      const img = new window.Image();
+      img.onload = () => { const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext("2d")!.drawImage(img, 0, 0); ok(c.toDataURL("image/png")); };
+      img.onerror = () => erro(new Error("imagem inválida"));
+      img.src = url;
+    };
+    r.onerror = () => erro(r.error);
+    r.readAsDataURL(arquivo);
+  });
+}
+
+const ImagensColadas = Extension.create({
+  name: "imagensColadas",
+  addProseMirrorPlugins() {
+    const editor = this.editor;
+    const inserir = (arquivos: File[], pos?: number) => {
+      Promise.all(arquivos.map(lerImagem)).then((srcs) => {
+        const ch = editor.chain().focus();
+        if (pos !== undefined) ch.setTextSelection(pos);
+        ch.insertContent(srcs.map((src) => ({ type: "image", attrs: { src } }))).run();
+      }).catch(() => {});
+    };
+    const imagens = (l?: FileList | null) => [...(l ?? [])].filter((f) => f.type.startsWith("image/"));
+    return [new Plugin({
+      props: {
+        handlePaste: (_v, e) => { const f = imagens(e.clipboardData?.files); if (!f.length) return false; inserir(f); return true; },
+        handleDrop: (v, e) => {
+          const f = imagens((e as DragEvent).dataTransfer?.files);
+          if (!f.length) return false;
+          e.preventDefault();
+          inserir(f, v.posAtCoords({ left: (e as DragEvent).clientX, top: (e as DragEvent).clientY })?.pos);
+          return true;
+        },
+      },
+    })];
+  },
+});
+
+export function criarEditor(el: HTMLElement, opcoes: { aoMudar: () => void; aoPaginar: (n: number) => void; aoSelecionar: () => void }): Editor {
+  return new Editor({
+    element: el,
+    extensions: [
+      StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false, autolink: true }, codeBlock: false }),
+      TextStyle, Color, FontFamily, FontSize,
+      Highlight.configure({ multicolor: true }),
+      TextAlign.configure({ types: ["heading", "paragraph"] }),
+      Image.configure({ allowBase64: true, inline: false }),
+      TableKit.configure({ table: { resizable: false } }),
+      TaskList, TaskItem.configure({ nested: true }),
+      Placeholder.configure({ placeholder: "Comece a escrever…" }),
+      QuebraPagina,
+      ImagensColadas,
+      Paginacao.configure({ aoPaginar: opcoes.aoPaginar }),
+    ],
+    editorProps: { attributes: { class: "texto-doc", spellcheck: "true", lang: "pt-BR" } },
+    onUpdate: opcoes.aoMudar,
+    onSelectionUpdate: opcoes.aoSelecionar,
+    onTransaction: opcoes.aoSelecionar,
+  });
+}
