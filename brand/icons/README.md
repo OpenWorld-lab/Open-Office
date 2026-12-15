@@ -1,6 +1,6 @@
 # Ícones do Open Office
 
-Um ícone por app, no estilo dos pacotes de escritório modernos: camadas de cor com profundidade e a letra do app num selo na frente. O toque do Open World é o selo: redondo, com o anel em degradê da marca (`#38c8ff` → `#1d4ed8`) em volta. Assim a família lembra um pacote de escritório, mas é nossa.
+Um ícone por app, no estilo fluido dos pacotes de escritório de 2025: camadas arredondadas que se sobrepõem, degradês que mudam de tom, brilho de vidro e a letra do app num selo pequeno no canto. O toque do Open World é o selo: redondo, com o anel em degradê da marca (`#38c8ff` → `#1d4ed8`) em volta.
 
 ![Amostra dos ícones](amostra.png)
 
