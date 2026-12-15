@@ -13,7 +13,12 @@ jobs:
         os: [windows-latest, ubuntu-22.04, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      # O repositório usa SHA-256; actions/checkout ainda não busca esse formato.
+      - name: Baixar o código
+        shell: bash
+        run: |
+          git clone --no-checkout "https://github.com/${{ github.repository }}.git" .
+          git checkout "${{ github.sha }}"
 
       - name: Dependências do Linux
         if: runner.os == 'Linux'
