@@ -6,6 +6,7 @@ use std::path::Path;
 const MIGRATIONS: &[&str] = &[
     include_str!("../../database/sqlite/001-inicial.sql"),
     include_str!("../../database/sqlite/002-configuracoes.sql"),
+    include_str!("../../database/sqlite/003-tarefas.sql"),
 ];
 
 pub fn abrir(caminho: &Path) -> rusqlite::Result<Connection> {

@@ -17,6 +17,12 @@ if (params.get("app") === "open-notes") {
   document.title = "Open Notes";
   // Carrega o editor só na janela do Notes; o launcher abre mais rápido.
   import("./notes/Notes").then(({ default: Notes }) => render(() => <Notes itemInicial={item} />, raiz));
+} else if (params.get("app") === "open-tasks") {
+  document.title = "Open Tasks";
+  import("./tasks/Tasks").then(({ default: Tasks }) => render(() => <Tasks tipo={params.get("tipo")} item={item} />, raiz));
+} else if (params.get("app") === "lembretes") {
+  document.title = "Lembretes";
+  import("./tasks/Lembretes").then(({ default: Lembretes }) => render(() => <Lembretes />, raiz));
 } else {
   render(() => <Launcher />, raiz);
 }

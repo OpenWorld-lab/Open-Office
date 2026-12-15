@@ -71,4 +71,5 @@
   .busca { order: 3; flex-basis: 100%; max-width: none; }
   .topo .icone-botao { margin-left: auto; }
 }
-@media (prefers-reduced-motion: reduce) { .app { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .app { transition: none; } }.opcao { display: flex; align-items: center; gap: 8px; color: var(--text2); font-size: var(--text-muted); cursor: pointer; }
+.opcao input { accent-color: var(--primary); }

@@ -290,7 +290,7 @@ export default function Notes(props: { itemInicial: number | null }) {
     if (props.itemInicial) abrir(props.itemInicial);
     if (!dentroDoApp) return;
     const janela = getCurrentWebviewWindow();
-    const parar = await janela.listen<number>("abrir-item", (e) => abrir(e.payload));
+    const parar = await janela.listen<{ tipo: string; id: number }>("abrir-item", (e) => abrir(e.payload.id));
     const pararFechar = await janela.onCloseRequested(async () => { await salvarAgora(); });
     onCleanup(() => { parar(); pararFechar(); });
   });

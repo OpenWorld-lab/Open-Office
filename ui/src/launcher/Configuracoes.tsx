@@ -4,12 +4,14 @@ import { TEMAS, aplicarTema, eTema, type Tema } from "../kit/tema";
 
 export default function Configuracoes(props: { info: Info | null; fechar: () => void }) {
   const [tema, setTema] = createSignal<Tema>("sistema");
+  const [bandeja, setBandeja] = createSignal(true);
   let dialogo: HTMLDialogElement | undefined;
 
   onMount(async () => {
     dialogo?.showModal();
     const salvo = await api.configLer("tema").catch(() => null);
     if (eTema(salvo)) setTema(salvo);
+    setBandeja((await api.configLer("bandeja").catch(() => null)) !== "nao");
   });
 
   const escolher = (t: Tema) => {
@@ -37,6 +39,15 @@ export default function Configuracoes(props: { info: Info | null; fechar: () => 
             )}
           </For>
         </div>
+      </section>
+
+      <section>
+        <h3>Ao fechar</h3>
+        <label class="opcao">
+          <input type="checkbox" checked={bandeja()}
+            onChange={(e) => { setBandeja(e.currentTarget.checked); api.configGravar("bandeja", e.currentTarget.checked ? "sim" : "nao").catch(() => {}); }} />
+          Continuar rodando na bandeja, para os lembretes chegarem
+        </label>
       </section>
 
       <section>

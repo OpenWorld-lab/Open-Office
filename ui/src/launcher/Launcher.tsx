@@ -9,7 +9,8 @@ import "./launcher.css";
 export default function Launcher() {
   const [info] = createResource(() => api.info().catch(() => null));
   const [recentes, { refetch: recarregarRecentes }] = createResource(() => api.recentes().catch(() => []));
-  const abrir = (app: string, item: number | null = null) => api.abrirApp(app, item).catch(() => {});
+  const abrir = (app: string, item: number | null = null, tipo: "nota" | "lista" | "tarefa" | null = null) =>
+    api.abrirApp(app, item, tipo).catch(() => {});
   const [config, setConfig] = createSignal(false);
   let campo: HTMLInputElement | undefined;
 
@@ -52,7 +53,7 @@ export default function Launcher() {
           <For each={recentes()}>
             {(r) => (
               <li>
-                <button class="recente" onClick={() => abrir(r.app, r.item_id)}>
+                <button class="recente" onClick={() => abrir(r.app, r.item_id, r.app === "open-tasks" ? "lista" : "nota")}>
                   <img src={icone(r.app)} alt="" />
                   <span class="titulo">{r.titulo || "Sem título"}</span>
                   <span class="meta">

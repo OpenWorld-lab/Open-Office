@@ -357,7 +357,11 @@ pub fn definir_etiquetas(c: &Connection, nota_id: i64, nomes: &[String]) -> R<()
             params![nota_id, nome],
         )?;
     }
-    tx.execute("DELETE FROM etiquetas WHERE id NOT IN (SELECT etiqueta_id FROM notas_etiquetas)", [])?;
+    tx.execute(
+        "DELETE FROM etiquetas WHERE id NOT IN (SELECT etiqueta_id FROM notas_etiquetas)
+         AND id NOT IN (SELECT etiqueta_id FROM tarefas_etiquetas)",
+        [],
+    )?;
     tx.commit()
 }
 

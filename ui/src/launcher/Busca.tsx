@@ -5,7 +5,7 @@ import { partesDoTrecho, porApp } from "./trecho";
 
 const MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
 
-export default function Busca(props: { ref: (el: HTMLInputElement) => void; abrir: (app: string, item: number) => void }) {
+export default function Busca(props: { ref: (el: HTMLInputElement) => void; abrir: (app: string, item: number, tipo: "nota" | "tarefa") => void }) {
   const [texto, setTexto] = createSignal("");
   const [consulta, setConsulta] = createSignal("");
   let espera: ReturnType<typeof setTimeout> | undefined;
@@ -51,7 +51,7 @@ export default function Busca(props: { ref: (el: HTMLInputElement) => void; abri
                   </p>
                   <For each={itens}>
                     {(a) => (
-                      <button class="achado" role="option" onClick={() => { limpar(); props.abrir(a.app, a.item_id); }}>
+                      <button class="achado" role="option" onClick={() => { limpar(); props.abrir(a.app, a.item_id, a.app === "open-tasks" ? "tarefa" : "nota"); }}>
                         <span class="titulo">{a.titulo || "Sem título"}</span>
                         <span class="trecho">
                           <For each={partesDoTrecho(a.trecho)}>

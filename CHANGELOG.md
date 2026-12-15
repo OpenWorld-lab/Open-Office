@@ -27,3 +27,14 @@
 - **Prévia ao vivo:** a marcação aparece só na linha do cursor enquanto o editor tem foco; nota aberta sem foco (e na lixeira) aparece toda formatada.
 - **Apagar pasta:** apaga as subpastas e manda as notas delas para a lixeira (restauradas, voltam sem pasta).
 - **Imagens:** só imagens (png, jpg, gif, webp, bmp, avif, svg) entram em `anexos/`, com nome pelo hash; o app só libera essa pasta para a janela ler.
+
+## 2026-12-15 — Open Tasks (Fase 3)
+
+- **Lembretes:** o plugin de notificação do Tauri não tem botões no Windows nem no Linux. Por isso, além da notificação do sistema, abre uma janelinha do próprio app no canto da tela, sempre por cima, com Concluir, Adiar 10 min, Abrir e Dispensar. Funciona igual nos 3 sistemas. O app confere os lembretes a cada 15 segundos.
+- **Repetição:** concluir uma tarefa que repete não a deixa feita; o prazo (e o lembrete) pulam para a próxima data a partir de hoje, e as subtarefas voltam a ficar por fazer.
+- **Kanban:** a última coluna é sempre a de concluídas; coluna nova entra antes dela; o quadro precisa de pelo menos 2 colunas. Apagar uma coluna manda as tarefas para a primeira.
+- **Hoje:** tarefas principais não feitas com prazo até o fim do dia (as atrasadas entram).
+- **Prazo:** com ou sem hora; sem hora, guarda a meia-noite local e só atrasa no dia seguinte.
+- **Bandeja e instância única:** fechar o launcher deixa o app na bandeja (pode desligar em Configurações); abrir de novo só traz a janela para a frente.
+- **Arrastar:** o tratamento de arrastar arquivos do Tauri fica desligado nas janelas dos apps, para o arrastar da página funcionar (tarefas no quadro e imagens nas notas).
+- **Apagar tarefa:** é definitivo, com confirmação; não há lixeira de tarefas.
