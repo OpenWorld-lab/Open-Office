@@ -3,7 +3,10 @@ use rusqlite::Connection;
 use std::path::Path;
 
 /// Cada migration roda uma vez, em ordem. O número aplicado fica em `user_version`.
-const MIGRATIONS: &[&str] = &[include_str!("../../database/sqlite/001-inicial.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../../database/sqlite/001-inicial.sql"),
+    include_str!("../../database/sqlite/002-configuracoes.sql"),
+];
 
 pub fn abrir(caminho: &Path) -> rusqlite::Result<Connection> {
     if let Some(pai) = caminho.parent() {
@@ -49,7 +52,7 @@ mod tests {
     fn migra_ate_a_ultima_versao() {
         let c = novo();
         assert_eq!(versao(&c).unwrap() as usize, MIGRATIONS.len());
-        for t in ["pastas", "notas", "notas_versoes", "listas", "colunas", "tarefas", "recentes", "busca"] {
+        for t in ["pastas", "notas", "notas_versoes", "listas", "colunas", "tarefas", "recentes", "busca", "configuracoes"] {
             let n: i64 = c
                 .query_row("SELECT count(*) FROM sqlite_master WHERE name = ?1", [t], |r| r.get(0))
                 .unwrap();

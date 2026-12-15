@@ -48,4 +48,3 @@ CREATE TABLE recentes (
 CREATE VIRTUAL TABLE busca USING fts5(app, item_id UNINDEXED, titulo, texto, tokenize='unicode61 remove_diacritics 2');
 CREATE INDEX tarefas_prazo ON tarefas(prazo) WHERE feita = 0;
 CREATE INDEX tarefas_lembrete ON tarefas(lembrete) WHERE feita = 0;
-PRAGMA user_version = 1;

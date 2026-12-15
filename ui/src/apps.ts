@@ -18,6 +18,10 @@ export const APPS: App[] = [
   { id: "open-teams", nome: "Open Teams", descricao: "Conversas", pronto: false },
 ];
 
+export function appPorId(id: string): App | undefined {
+  return APPS.find((a) => a.id === id);
+}
+
 const icones = import.meta.glob("../../brand/icons/*.png", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 
 export function icone(id: string): string | undefined {
