@@ -1,19 +1,19 @@
 # Ícones do Open Office
 
-Um ícone por app, no estilo fluido dos pacotes de escritório de 2025: camadas arredondadas que se sobrepõem, degradês que mudam de tom, brilho de vidro e a letra do app num selo pequeno no canto. O toque do Open World é o selo: redondo, com o anel em degradê da marca (`#38c8ff` → `#1d4ed8`) em volta.
+Um ícone por app da estrutura do projeto, no estilo fluido dos pacotes de escritório de 2025: camadas com dobras suaves, degradês claros e vivos, e uma placa com a inicial do app à esquerda. Combinam com a marca escura do Open World, sem brilho em volta.
 
 ![Amostra dos ícones](amostra.png)
 
-| Arquivo | App | Cor |
+| Arquivo | App | Placa |
 | --- | --- | --- |
-| `open-office.svg` | Launcher (abre os apps) | degradê da marca |
-| `open-word.svg` | Textos e documentos | azul da marca |
-| `open-excel.svg` | Planilhas | verde |
-| `open-slides.svg` | Apresentações | laranja |
-| `open-notes.svg` | Anotações | roxo |
-| `open-tasks.svg` | Tarefas | ciano |
-| `open-calendar.svg` | Agenda | vermelho |
-| `open-mail.svg` | E-mail | âmbar |
-| `open-teams.svg` | Conversas e chamadas | índigo |
+| `open-office.png` | Launcher (abre os apps) | O |
+| `open-word.png` | Textos e documentos | W |
+| `open-excel.png` | Planilhas | E |
+| `open-slides.png` | Apresentações | S |
+| `open-notes.png` | Anotações | N |
+| `open-tasks.png` | Tarefas | ✓ |
+| `open-calendar.png` | Agenda | C |
+| `open-mail.png` | E-mail | M |
+| `open-teams.png` | Conversas e chamadas | T |
 
-Todos são SVG de 128×128 e continuam nítidos em qualquer tamanho, de 16px a 512px.
+PNG de 512×512 com fundo transparente. Gerados com IA e recortados à mão; o desenho é nosso, não copia logos de outros programas.
