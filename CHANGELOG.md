@@ -49,3 +49,9 @@
 - **Ponta a ponta:** roda no Windows contra o app de verdade, ligando a porta de depuração do WebView2. Diálogos do sistema (salvar, abrir, confirmar) não entram nesse teste; backup e restauração são testados no núcleo.
 - **Bug corrigido:** abrir janela a partir de um comando síncrono do Tauri trava o app no Windows; `abrir_app` virou assíncrono. Achado pelo teste de ponta a ponta.
 - **Ponta a ponta no CI:** não conecta na máquina Windows do GitHub (tasks/001); o passo não bloqueia e o teste roda local antes de cada versão (passou 9 de 9 antes da v0.1.0).
+
+## 2026-12-15 — v0.1.0 publicada
+
+- Primeira versão pública, com instaladores assinados para o updater: Windows (.exe e .msi) e Linux (.AppImage, .deb e .rpm). O Mac foi cancelado pelo GitHub por falta de máquina e entra quando o trabalho rodar de novo.
+- Chave do updater: a privada fica em `~/.tauri/open-office.key` no PC do dono do projeto e no segredo `TAURI_SIGNING_PRIVATE_KEY`; sem ela não dá para publicar atualizações. Guardar uma cópia em lugar seguro.
+- Página do Open Office no site da Open World (open-office.html), com cartão na página inicial.
