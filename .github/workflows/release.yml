@@ -97,7 +97,9 @@ jobs:
             const fs = require("fs"); const f = "src-tauri/tauri.conf.json";
             const j = JSON.parse(fs.readFileSync(f, "utf8"));
             j.version = process.env.VERSAO.replace(/^v/, "");
-            j.bundle.createUpdaterArtifacts = Boolean(process.env.CHAVE) && fs.readFileSync("src-tauri/updater.pub", "utf8").trim() !== "";
+            const pub = fs.readFileSync("src-tauri/updater.pub", "utf8").trim();
+            j.bundle.createUpdaterArtifacts = Boolean(process.env.CHAVE) && pub !== "";
+            j.plugins.updater.pubkey = pub; // o empacotador confere a assinatura com ela
             fs.writeFileSync(f, JSON.stringify(j, null, 2));
             console.log("versão", j.version, "| updater assinado:", j.bundle.createUpdaterArtifacts);
           '
