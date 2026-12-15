@@ -20,13 +20,17 @@ const app = spawn(exe, [], {
   env: { ...process.env, OPEN_OFFICE_HOME: home, OPEN_OFFICE_NO_UPDATE: "1", WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${porta}` },
   stdio: "inherit",
 });
+let saiu = null;
+app.on("exit", (codigo) => { saiu = codigo ?? "sinal"; });
 
 let browser;
 try {
-  for (let i = 0; i < 60 && !browser; i++) {
-    try { browser = await chromium.connectOverCDP(`http://127.0.0.1:${porta}`); } catch { await esperar(500); }
+  // Máquinas lentas (CI) demoram para abrir o WebView2: espera até 2 minutos.
+  for (let i = 0; i < 120 && !browser && saiu === null; i++) {
+    try { browser = await chromium.connectOverCDP(`http://127.0.0.1:${porta}`); } catch { await esperar(1000); }
   }
-  if (!browser) throw new Error("o app não abriu a porta de depuração");
+  if (saiu !== null) throw new Error(`o app fechou sozinho ao abrir (código ${saiu})`);
+  if (!browser) throw new Error("o app não abriu a porta de depuração em 2 minutos");
   const ctx = browser.contexts()[0];
   const janela = async (teste, ms = 20000) => {
     for (let t = 0; t < ms; t += 250) {
