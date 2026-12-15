@@ -55,3 +55,23 @@ Na hora do lembrete chega a notificação do sistema e abre uma janelinha no can
 - **✕** para dispensar.
 
 Para os lembretes chegarem com as janelas fechadas, deixe ligada a opção "Continuar rodando na bandeja" (vem ligada). O ícone do Open Office fica perto do relógio; clique nele para abrir o launcher, ou use o menu dele para sair de vez.
+## Open Calendar
+
+![Open Calendar na semana](imagens/calendar.png)
+
+- **Visões:** Mês, Semana e Dia (atalhos `M`, `S`, `D`). `T` volta para hoje e as setas andam para os lados.
+- **Criar:**
+  - `Ctrl+N` ou "Novo evento";
+  - na Semana e no Dia, arraste num horário vazio;
+  - no Mês, clique no espaço vazio de um dia.
+- **Mover:** arraste o evento para outro horário ou dia. Arrastar a borda de baixo muda o fim.
+- **Evento:** título, agenda, dia inteiro ou com horário, repetição, lembrete, local e notas.
+  - A repetição pode ser todo dia, toda semana escolhendo os dias, todo mês, todo ano ou a cada N, e terminar numa data ou depois de N vezes.
+  - Mudar ou apagar um evento que repete pergunta "Só este", "Este e os seguintes" ou "Todos".
+- **Agendas:** cada uma tem sua cor. Marque ou desmarque para mostrar ou esconder. Passe o mouse para exportar `.ics` ou apagar.
+- **Assinar por link:** cole o link `.ics` ou `webcal://` de um calendário (feriados, agenda do trabalho). Ele atualiza ao abrir e a cada 6 horas e é só para ler. Se não conseguir atualizar, a agenda mostra um "!".
+- **Importar .ics:** traz um arquivo de outro programa de agenda como uma agenda nova.
+- **Tarefas:** as tarefas do Open Tasks com prazo aparecem no dia. A bolinha conclui; o nome abre a tarefa. Desmarque "Tarefas do Open Tasks" para esconder.
+- **Lembretes:** na hora, chega a notificação do sistema e o evento aparece na janelinha de lembretes com "Adiar 10 min", "Abrir" e "Dispensar".
+
+![Novo evento que repete toda semana](imagens/calendar-evento.png)

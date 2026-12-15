@@ -13,5 +13,6 @@
 | [009-atualizacao-e-release.md](009-atualizacao-e-release.md) | Versões, instaladores, atualização automática |
 | [010-testes.md](010-testes.md) | Testes e CI |
 | [011-apps-futuros.md](011-apps-futuros.md) | Rumo dos apps depois da v0.1 |
+| [012-open-calendar.md](012-open-calendar.md) | Agenda: eventos, repetição, lembretes, tarefas, .ics e assinaturas |
 | [PLAN.md](PLAN.md) | Fases de implementação |
-| [../database/sqlite/001-inicial.sql](../database/sqlite/001-inicial.sql) | Esquema inicial do banco |
+| [../database/sqlite/](../database/sqlite/) | Migrations do banco (001 a 004) |

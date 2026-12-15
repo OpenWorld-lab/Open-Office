@@ -11,10 +11,11 @@ src-tauri/src/
   launcher.rs   recentes, busca global (FTS5), configurações
   notes.rs      open-notes: pastas, notas, versões, lixeira, anexos, .md
   tasks.rs      open-tasks: listas, tarefas, Kanban, repetição, lembretes, .md
+  calendar.rs   open-calendar: agendas, eventos, RRULE, lembretes, .ics, assinaturas
   backup.rs     backup diário/manual e restauração
   atualizar.rs  updater (liga só quando src-tauri/updater.pub tem a chave)
 ui/src/
-  launcher/  notes/  tasks/  kit/ (tokens do Open-Build, tema, ícones)
+  launcher/  notes/  tasks/  calendar/  kit/ (tokens do Open-Build, tema, ícones)
 database/sqlite/  migrations numeradas (001, 002, 003…)
 e2e/              teste de ponta a ponta contra o app de verdade
 ```

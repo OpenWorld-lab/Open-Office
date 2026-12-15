@@ -9,7 +9,7 @@ import "./launcher.css";
 export default function Launcher() {
   const [info] = createResource(() => api.info().catch(() => null));
   const [recentes, { refetch: recarregarRecentes }] = createResource(() => api.recentes().catch(() => []));
-  const abrir = (app: string, item: number | null = null, tipo: "nota" | "lista" | "tarefa" | null = null) =>
+  const abrir = (app: string, item: number | null = null, tipo: "nota" | "lista" | "tarefa" | "evento" | null = null) =>
     api.abrirApp(app, item, tipo).catch(() => {});
   const [config, setConfig] = createSignal(false);
   const [atualizacao, setAtualizacao] = createSignal<string | null>(null);

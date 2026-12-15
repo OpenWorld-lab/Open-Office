@@ -59,3 +59,14 @@
 ## 2026-12-15 — Versão automática
 
 - Ligada a versão a cada push na `main` (spec 009), a pedido do dono do projeto: sobe o último número; a versão do `tauri.conf.json` vale quando for maior (para pular para v0.2.0 etc.). Mudanças só em documentação, specs, tarefas e e2e não geram versão. Uma execução por vez, para dois pushes não pegarem o mesmo número.
+
+## 2026-12-15 — Open Calendar (v0.2.0)
+
+- **Ordem:** o Calendar veio antes da IA local nas notas, por decisão do dono do projeto (PLAN atualizado).
+- **Escopo** (escolhas do dono): visões Mês, Semana e Dia; as tarefas com prazo do Open Tasks aparecem e dá para concluir; assinar calendários por link, só para ler.
+- **Repetição** guardada como RRULE do iCalendar e expandida com a crate `rrule` no fuso do computador. "Só este" vira um evento ligado ao original; "Este e os seguintes" fecha a regra antiga com UNTIL e cria outra.
+- **Lembretes de eventos:** um aviso por ocorrência, só enquanto o evento não acabou (abrir o app depois de dias não despeja avisos velhos). Usam a mesma janelinha das tarefas, com Adiar 10 min, Abrir e Dispensar.
+- **Assinaturas:** baixadas fora do banco, com até 10 MB e 20 segundos de espera. Com erro, os eventos antigos ficam e a agenda mostra o erro. `TZID` desconhecido vira hora local.
+- **Semana começa no domingo.**
+- **Desenvolvimento em branch:** como cada push na `main` publica uma versão, apps novos são feitos numa branch e entram na `main` prontos e testados.
+- **Versão 0.2.0:** app novo sobe o número do meio.

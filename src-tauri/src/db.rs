@@ -7,6 +7,7 @@ pub const MIGRATIONS: &[&str] = &[
     include_str!("../../database/sqlite/001-inicial.sql"),
     include_str!("../../database/sqlite/002-configuracoes.sql"),
     include_str!("../../database/sqlite/003-tarefas.sql"),
+    include_str!("../../database/sqlite/004-calendario.sql"),
 ];
 
 pub fn abrir(caminho: &Path) -> rusqlite::Result<Connection> {
@@ -53,7 +54,7 @@ mod tests {
     fn migra_ate_a_ultima_versao() {
         let c = novo();
         assert_eq!(versao(&c).unwrap() as usize, MIGRATIONS.len());
-        for t in ["pastas", "notas", "notas_versoes", "listas", "colunas", "tarefas", "recentes", "busca", "configuracoes"] {
+        for t in ["pastas", "notas", "notas_versoes", "listas", "colunas", "tarefas", "recentes", "busca", "configuracoes", "agendas", "eventos", "eventos_avisos"] {
             let n: i64 = c
                 .query_row("SELECT count(*) FROM sqlite_master WHERE name = ?1", [t], |r| r.get(0))
                 .unwrap();

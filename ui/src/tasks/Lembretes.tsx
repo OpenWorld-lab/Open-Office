@@ -4,25 +4,45 @@ import { api, dentroDoApp } from "../api";
 import Icone from "../kit/Icone";
 import { tarefasApi, type Tarefa } from "./api";
 import { textoDoPrazo } from "./datas";
+import { calApi } from "../calendar/api";
 import "./tasks.css";
 
 /** Janelinha no canto da tela com os lembretes que chegaram (specs/008). */
 export default function Lembretes() {
   const [lembretes, { refetch }] = createResource(() => tarefasApi.lembretesNaTela().catch(() => []));
-  const fecharSeVazio = (l: Tarefa[]) => { if (dentroDoApp && l.length === 0) getCurrentWebviewWindow().hide(); };
+  const [eventos, { refetch: refetchEventos }] = createResource(() => calApi.avisosNaTela().catch(() => []));
+  const fecharSeVazio = (l: Tarefa[], e: unknown[]) => { if (dentroDoApp && l.length === 0 && e.length === 0) getCurrentWebviewWindow().hide(); };
+  const atualizar = async () => fecharSeVazio((await refetch()) ?? [], (await refetchEventos()) ?? []);
   const depois = async (fazer: () => Promise<unknown>) => {
     await fazer().catch(() => {});
-    fecharSeVazio((await refetch()) ?? []);
+    await atualizar();
   };
+  const horaDe = (ms: number) => new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(ms);
   onMount(async () => {
     if (!dentroDoApp) return;
-    const parar = await getCurrentWebviewWindow().listen("tarefas-mudaram", async () => fecharSeVazio((await refetch()) ?? []));
+    const parar = await getCurrentWebviewWindow().listen("tarefas-mudaram", atualizar);
     onCleanup(parar);
   });
 
   return (
     <div class="lembretes">
-      <Show when={(lembretes() ?? []).length > 0} fallback={<p class="vazio">Nenhum lembrete agora.</p>}>
+      <For each={eventos()}>
+        {(e) => (
+          <article class="lembrete">
+            <div class="lembrete-topo">
+              <span class="ponto-evento" style={{ background: e.cor }} />
+              <span class="titulo">{e.titulo}</span>
+              <button class="mini" aria-label="Dispensar lembrete" title="Dispensar" onClick={() => depois(() => calApi.dispensar(e.evento_id, e.ocorrencia))}><Icone nome="fechar" tamanho={14} /></button>
+            </div>
+            <p class="dica">{e.agenda} · {e.dia_inteiro ? "dia inteiro" : horaDe(e.inicio)}</p>
+            <div class="lembrete-acoes">
+              <button class="botao" onClick={() => depois(() => calApi.adiar(e.evento_id, e.ocorrencia))}>Adiar 10 min</button>
+              <button class="botao fantasma" onClick={() => depois(async () => { await calApi.dispensar(e.evento_id, e.ocorrencia); await api.abrirApp("open-calendar", e.evento_id, "evento"); })}>Abrir</button>
+            </div>
+          </article>
+        )}
+      </For>
+      <Show when={(lembretes() ?? []).length > 0} fallback={<Show when={!(eventos() ?? []).length}><p class="vazio">Nenhum lembrete agora.</p></Show>}>
         <For each={lembretes()}>
           {(t) => (
             <article class="lembrete">

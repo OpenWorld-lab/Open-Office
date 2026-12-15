@@ -137,4 +137,4 @@
 @media (max-width: 1180px) {
   .tasks.com-detalhe { grid-template-columns: 200px minmax(0, 1fr) 340px; }
   .topo-tarefas .alternar { display: none; }
-}
+}.ponto-evento { flex: none; width: 12px; height: 12px; border-radius: 50%; }

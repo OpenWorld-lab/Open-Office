@@ -1,5 +1,6 @@
 mod atualizar;
 mod backup;
+mod calendar;
 mod db;
 mod launcher;
 mod notes;
@@ -93,6 +94,7 @@ fn abrir_janela(app: &tauri::AppHandle, id: &str, item: Option<Item>) -> Result<
     let (titulo, icone): (&str, &[u8]) = match id {
         "open-notes" => ("Open Notes", include_bytes!("../../brand/icons/open-notes.png")),
         "open-tasks" => ("Open Tasks", include_bytes!("../../brand/icons/open-tasks.png")),
+        "open-calendar" => ("Open Calendar", include_bytes!("../../brand/icons/open-calendar.png")),
         _ => return Err("esse app ainda não está disponível".into()),
     };
     if let Some(janela) = app.get_webview_window(id) {
@@ -122,7 +124,11 @@ fn abrir_janela(app: &tauri::AppHandle, id: &str, item: Option<Item>) -> Result<
 /// Assíncrono de propósito: criar janela num comando síncrono trava o app no Windows.
 #[tauri::command]
 async fn abrir_app(app: tauri::AppHandle, id: String, item_id: Option<i64>, tipo: Option<String>) -> Result<(), String> {
-    let padrao = if id == "open-notes" { "nota" } else { "lista" };
+    let padrao = match id.as_str() {
+        "open-notes" => "nota",
+        "open-calendar" => "evento",
+        _ => "lista",
+    };
     let item = item_id.map(|i| Item { tipo: tipo.unwrap_or_else(|| padrao.into()), id: i });
     abrir_janela(&app, &id, item)
 }
@@ -391,6 +397,168 @@ fn tarefas_importar(estado: St, arquivo: PathBuf) -> Result<i64, String> {
     tasks::importar_lista(&*estado.banco()?, &arquivo, agora())
 }
 
+// ---------- open-calendar ----------
+
+fn calendario_mudou(app: &tauri::AppHandle) {
+    let _ = app.emit("calendario-mudou", ());
+}
+
+#[derive(Serialize)]
+struct Periodo {
+    eventos: Vec<calendar::Ocorrencia>,
+    tarefas: Vec<calendar::TarefaNoDia>,
+    mostrar_tarefas: bool,
+}
+
+#[tauri::command]
+fn cal_agendas(estado: St) -> Result<Vec<calendar::Agenda>, String> {
+    calendar::agendas(&*estado.banco()?).map_err(erro)
+}
+
+#[tauri::command]
+fn cal_periodo(estado: St, de: i64, ate: i64) -> Result<Periodo, String> {
+    let c = estado.banco()?;
+    let mostrar_tarefas = launcher::config_ler(&c, "calendario_tarefas").map_err(erro)?.is_none_or(|v| v != "nao");
+    Ok(Periodo {
+        eventos: calendar::ocorrencias(&c, de, ate).map_err(erro)?,
+        tarefas: if mostrar_tarefas { calendar::tarefas_no_periodo(&c, de, ate).map_err(erro)? } else { vec![] },
+        mostrar_tarefas,
+    })
+}
+
+#[tauri::command]
+fn cal_criar_agenda(estado: St, nome: String, cor: String) -> Result<i64, String> {
+    calendar::criar_agenda(&*estado.banco()?, &nome, &cor, None).map_err(erro)
+}
+
+#[tauri::command]
+fn cal_atualizar_agenda(app: tauri::AppHandle, estado: St, id: i64, nome: String, cor: String, visivel: bool) -> Result<(), String> {
+    calendar::atualizar_agenda(&*estado.banco()?, id, &nome, &cor, visivel).map_err(erro)?;
+    calendario_mudou(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn cal_apagar_agenda(app: tauri::AppHandle, estado: St, id: i64) -> Result<(), String> {
+    calendar::apagar_agenda(&*estado.banco()?, id).map_err(erro)?;
+    calendario_mudou(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn cal_ler(estado: St, id: i64) -> Result<Option<calendar::Evento>, String> {
+    calendar::ler(&*estado.banco()?, id).map_err(erro)
+}
+
+#[tauri::command]
+fn cal_salvar(app: tauri::AppHandle, estado: St, evento: calendar::Evento, alcance: calendar::Alcance, ocorrencia: Option<i64>) -> Result<i64, String> {
+    let id = calendar::salvar(&*estado.banco()?, &evento, alcance, ocorrencia, agora())?;
+    calendario_mudou(&app);
+    Ok(id)
+}
+
+#[tauri::command]
+fn cal_apagar(app: tauri::AppHandle, estado: St, id: i64, alcance: calendar::Alcance, ocorrencia: Option<i64>) -> Result<(), String> {
+    calendar::apagar(&*estado.banco()?, id, alcance, ocorrencia)?;
+    calendario_mudou(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn cal_mostrar_tarefas(app: tauri::AppHandle, estado: St, mostrar: bool) -> Result<(), String> {
+    launcher::config_gravar(&*estado.banco()?, "calendario_tarefas", if mostrar { "sim" } else { "nao" }).map_err(erro)?;
+    calendario_mudou(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn cal_exportar(estado: St, agenda_id: i64, arquivo: PathBuf) -> Result<(), String> {
+    let ics = calendar::exportar_agenda(&*estado.banco()?, agenda_id, agora())?;
+    std::fs::write(&arquivo, ics).map_err(|e| format!("não consegui salvar: {e}"))
+}
+
+/// Importa um .ics numa agenda nova (nome do calendário do arquivo, ou do arquivo).
+#[tauri::command]
+fn cal_importar(app: tauri::AppHandle, estado: St, arquivo: PathBuf, cor: String) -> Result<usize, String> {
+    let bytes = std::fs::read(&arquivo).map_err(|e| format!("não consegui ler o arquivo: {e}"))?;
+    let texto = String::from_utf8_lossy(&bytes);
+    let nome = calendar::nome_do_ics(&texto)
+        .unwrap_or_else(|| arquivo.file_stem().and_then(|s| s.to_str()).unwrap_or("Importada").to_string());
+    let c = estado.banco()?;
+    let agenda = calendar::criar_agenda(&c, &nome, &cor, None).map_err(erro)?;
+    match calendar::importar_ics(&c, &texto, agenda, agora()) {
+        Ok(n) => {
+            drop(c);
+            calendario_mudou(&app);
+            Ok(n)
+        }
+        Err(e) => {
+            let _ = calendar::apagar_agenda(&c, agenda);
+            Err(e)
+        }
+    }
+}
+
+/// Assina um calendário por link: cria a agenda e baixa em segundo plano.
+#[tauri::command]
+fn cal_assinar(app: tauri::AppHandle, estado: St, nome: String, cor: String, url: String) -> Result<i64, String> {
+    let url = url.trim().to_string();
+    if !["https://", "http://", "webcal://"].iter().any(|p| url.starts_with(p)) {
+        return Err("o link precisa começar com https://, http:// ou webcal://".into());
+    }
+    let id = calendar::criar_agenda(&*estado.banco()?, &nome, &cor, Some(&url)).map_err(erro)?;
+    atualizar_assinaturas(app, Some(id), true);
+    Ok(id)
+}
+
+/// Baixa as assinaturas (todas, ou uma) fora do banco e depois troca os eventos.
+fn atualizar_assinaturas(app: tauri::AppHandle, so: Option<i64>, forcar: bool) {
+    std::thread::spawn(move || {
+        let Some(e) = app.try_state::<Estado>() else { return };
+        let alvo: Vec<(i64, String)> = match e.banco() {
+            Ok(c) => calendar::agendas(&c)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|a| so.is_none_or(|i| i == a.id))
+                .filter(|a| forcar || a.atualizada_em.is_none_or(|t| agora() - t >= 6 * 60 * 60 * 1000))
+                .filter_map(|a| a.url.map(|u| (a.id, u)))
+                .collect(),
+            Err(_) => return,
+        };
+        for (id, url) in alvo {
+            let baixado = calendar::baixar(&url);
+            if let Ok(c) = e.banco() {
+                let _ = calendar::atualizar_assinatura(&c, id, baixado, agora());
+            }
+            calendario_mudou(&app);
+        }
+    });
+}
+
+#[tauri::command]
+fn cal_atualizar_assinaturas(app: tauri::AppHandle, id: Option<i64>, forcar: bool) {
+    atualizar_assinaturas(app, id, forcar);
+}
+
+#[tauri::command]
+fn cal_avisos_na_tela(estado: St) -> Result<Vec<calendar::Aviso>, String> {
+    calendar::avisos_na_tela(&*estado.banco()?, agora()).map_err(erro)
+}
+
+#[tauri::command]
+fn cal_adiar(app: tauri::AppHandle, estado: St, evento_id: i64, ocorrencia: i64) -> Result<(), String> {
+    calendar::adiar_aviso(&*estado.banco()?, evento_id, ocorrencia, agora()).map_err(erro)?;
+    mudou(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn cal_dispensar(app: tauri::AppHandle, estado: St, evento_id: i64, ocorrencia: i64) -> Result<(), String> {
+    calendar::dispensar_aviso(&*estado.banco()?, evento_id, ocorrencia).map_err(erro)?;
+    mudou(&app);
+    Ok(())
+}
+
 // ---------- atualização ----------
 
 #[tauri::command]
@@ -487,7 +655,22 @@ fn vigiar_lembretes(app: tauri::AppHandle) {
             .try_state::<Estado>()
             .and_then(|e| e.banco().ok().and_then(|c| tasks::lembretes_chegando(&c, agora()).ok()))
             .unwrap_or_default();
-        if !chegando.is_empty() {
+        let eventos = app
+            .try_state::<Estado>()
+            .and_then(|e| e.banco().ok().and_then(|c| calendar::avisos_chegando(&c, agora()).ok()))
+            .unwrap_or_default();
+        for ev in &eventos {
+            let quando = if ev.dia_inteiro {
+                "Hoje".to_string()
+            } else {
+                chrono::TimeZone::timestamp_millis_opt(&chrono::Local, ev.inicio)
+                    .earliest()
+                    .map(|d| d.format("%H:%M").to_string())
+                    .unwrap_or_default()
+            };
+            let _ = app.notification().builder().title(format!("{} · {quando}", ev.titulo)).body(&ev.agenda).show();
+        }
+        if !chegando.is_empty() || !eventos.is_empty() {
             for t in &chegando {
                 let _ = app.notification().builder().title("Lembrete do Open Tasks").body(&t.titulo).show();
             }
@@ -642,6 +825,22 @@ pub fn run() {
             backup_fazer,
             backup_restaurar,
             atualizacao_pronta,
+            cal_agendas,
+            cal_periodo,
+            cal_criar_agenda,
+            cal_atualizar_agenda,
+            cal_apagar_agenda,
+            cal_ler,
+            cal_salvar,
+            cal_apagar,
+            cal_mostrar_tarefas,
+            cal_exportar,
+            cal_importar,
+            cal_assinar,
+            cal_atualizar_assinaturas,
+            cal_avisos_na_tela,
+            cal_adiar,
+            cal_dispensar,
         ])
         .build(tauri::generate_context!())
         .expect("erro ao abrir o Open Office")

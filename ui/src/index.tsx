@@ -23,6 +23,9 @@ if (params.get("app") === "open-notes") {
 } else if (params.get("app") === "open-tasks") {
   document.title = "Open Tasks";
   import("./tasks/Tasks").then(({ default: Tasks }) => render(() => <Tasks tipo={params.get("tipo")} item={item} />, raiz));
+} else if (params.get("app") === "open-calendar") {
+  document.title = "Open Calendar";
+  import("./calendar/Calendar").then(({ default: Calendar }) => render(() => <Calendar tipo={params.get("tipo")} item={item} />, raiz));
 } else if (params.get("app") === "lembretes") {
   document.title = "Lembretes";
   import("./tasks/Lembretes").then(({ default: Lembretes }) => render(() => <Lembretes />, raiz));

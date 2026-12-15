@@ -23,5 +23,6 @@
 - Playwright de ponta a ponta; capturas de qualidade; docs em `./docs`; página no site da Open World.
 
 ## Depois da v0.1
-- v0.2: IA local nas notas.
-- Em seguida, na ordem: open-calendar, open-word, open-excel, open-slides, open-mail, open-teams ([011](011-apps-futuros.md)).
+- open-calendar ([012](012-open-calendar.md)): adiantado, antes da IA local, por decisão do dono do projeto.
+- IA local nas notas.
+- Em seguida, na ordem: open-word, open-excel, open-slides, open-mail, open-teams ([011](011-apps-futuros.md)).

@@ -19,6 +19,7 @@ As especificações em `./specs/` mandam em tudo. Código e documentação saem 
 @specs/009-atualizacao-e-release.md
 @specs/010-testes.md
 @specs/011-apps-futuros.md
+@specs/012-open-calendar.md
 
 ## Regras
 

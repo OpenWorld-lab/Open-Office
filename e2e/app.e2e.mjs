@@ -105,6 +105,50 @@ try {
   await launcher.waitForSelector("dialog.config[open]");
   await esperar(500);
   ok("configurações listam o backup do dia", (await launcher.locator(".copias li").count()) >= 1);
+  await launcher.keyboard.press("Escape");
+
+  // 7. Open Calendar: evento pela tela, grade, mês, busca e lembrete
+  await launcher.click(".app:has-text('Open Calendar')");
+  const cal = await janela((u) => u.includes("app=open-calendar"));
+  await cal.waitForSelector(".grade-semana");
+  await cal.keyboard.press("Control+n");
+  await cal.waitForSelector("dialog.evento[open] .titulo-evento");
+  await cal.fill(".titulo-evento", "Consulta no dentista");
+  const ini = new Date(Date.now() + 3 * 60_000);
+  const z2 = (n) => String(n).padStart(2, "0");
+  const dataIni = `${ini.getFullYear()}-${z2(ini.getMonth() + 1)}-${z2(ini.getDate())}`;
+  await cal.fill("input[aria-label='Data de início']", dataIni);
+  await cal.locator("input[aria-label='Data de início']").dispatchEvent("change");
+  await cal.fill("input[aria-label='Hora de início']", `${z2(ini.getHours())}:${z2(ini.getMinutes())}`);
+  await cal.locator("input[aria-label='Hora de início']").dispatchEvent("change");
+  await cal.selectOption("select[aria-label='Lembrete']", { label: "5 minutos antes" });
+  await cal.fill("input[aria-label='Local']", "Clínica Sorriso");
+  await cal.click("dialog.evento button:has-text('Criar evento')");
+  await cal.waitForSelector(".bloco:has-text('Consulta no dentista')", { timeout: 5000 }).catch(() => {});
+  ok("evento criado aparece na semana", (await cal.locator(".bloco:has-text('Consulta no dentista')").count()) === 1);
+  await cal.keyboard.press("m");
+  await cal.waitForSelector(".mes");
+  ok("e na visão Mês", (await cal.locator(".mes .chip:has-text('Consulta no dentista')").count()) === 1);
+  await launcher.bringToFront();
+  await launcher.keyboard.press("Control+k");
+  await launcher.keyboard.type("clinica sorriso");
+  await launcher.waitForSelector(".achado", { timeout: 5000 }).catch(() => {});
+  ok("busca global acha o evento pelo local", (await launcher.locator(".achado:has-text('Consulta no dentista')").count()) === 1);
+  await launcher.keyboard.press("Escape");
+  const lemb2 = await (async () => {
+    for (let t = 0; t < 40000; t += 500) {
+      const p = ctx.pages().find((p) => p.url().includes("app=lembretes"));
+      if (p && (await p.locator(".lembrete:has-text('Consulta no dentista')").count().catch(() => 0))) return p;
+      await esperar(500);
+    }
+    return null;
+  })();
+  ok("lembrete do evento chega na janelinha", lemb2 !== null);
+  if (lemb2) {
+    await lemb2.click(".lembrete:has-text('Consulta no dentista') button:has-text('Adiar 10 min')");
+    await esperar(1000);
+    ok("Adiar tira o lembrete da janelinha", (await lemb2.locator(".lembrete:has-text('Consulta no dentista')").count()) === 0);
+  }
 } catch (e) {
   ok(`sem erro inesperado (${e.message})`, false);
 } finally {
