@@ -1,11 +1,20 @@
 name: release
 
-# Uma tag v* (ex.: v0.1.0) gera a versão com aquele número: instaladores para
-# Windows, Linux e Mac e o latest.json do updater.
+# Cada push na main publica uma versão nova: sobe o último número (v0.1.0 -> v0.1.1).
+# Para pular de número (ex.: v0.2.0), mude a versão em src-tauri/tauri.conf.json:
+# se ela for maior que a última tag, vale ela.
+# Uma tag v* enviada à mão também vira a versão com aquele número.
 # Windows e Linux publicam a release; o Mac entra quando o GitHub tiver máquina livre.
 on:
   push:
+    branches: [main]
     tags: ["v*"]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "specs/**"
+      - "tasks/**"
+      - "e2e/**"
   workflow_dispatch:
     inputs:
       versao:
@@ -15,38 +24,71 @@ on:
 permissions:
   contents: write
 
+# uma publicação por vez, para dois pushes seguidos não pegarem o mesmo número
 concurrency:
   group: release
   cancel-in-progress: false
-
-env:
-  VERSAO: ${{ github.event.inputs.versao || github.ref_name }}
 
 jobs:
   rascunho:
     runs-on: ubuntu-latest
     outputs:
       id: ${{ steps.r.outputs.id }}
+      versao: ${{ steps.v.outputs.versao }}
+      pular: ${{ steps.v.outputs.pular }}
     steps:
+      - name: Escolher a versão
+        id: v
+        env:
+          ENTRADA: ${{ github.event.inputs.versao }}
+        run: |
+          set -eu
+          if [ -n "${ENTRADA:-}" ]; then echo "versao=$ENTRADA" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$GITHUB_REF_TYPE" = tag ]; then echo "versao=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # O repositório usa SHA-256; actions/checkout ainda não busca esse formato.
+          git clone --quiet --filter=blob:none --no-checkout "https://github.com/$GITHUB_REPOSITORY.git" repo
+          cd repo
+          if git tag --points-at "$GITHUB_SHA" | grep -q '^v[0-9]'; then
+            echo "esse commit já tem versão: quem publica é a execução da tag"
+            echo "pular=1" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          ultima=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -1)
+          [ -n "$ultima" ] || ultima=v0.0.0
+          IFS=. read -r maj min pat <<< "${ultima#v}"
+          proxima="v${maj}.${min}.$((pat + 1))"
+          conf="v$(git show "$GITHUB_SHA:src-tauri/tauri.conf.json" | jq -r .version)"
+          maior=$(printf '%s\n%s\n' "$ultima" "$conf" | sort -V | tail -1)
+          if [ "$conf" != "$ultima" ] && [ "$maior" = "$conf" ]; then proxima="$conf"; fi
+          echo "última: $ultima | no tauri.conf: $conf | nova: $proxima"
+          echo "versao=$proxima" >> "$GITHUB_OUTPUT"
+
       - name: Criar a release (rascunho)
         id: r
+        if: steps.v.outputs.pular != '1'
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ steps.v.outputs.versao }}
+          MSG: ${{ github.event.head_commit.message }}
         run: |
           set -eu
           case "$VERSAO" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "versão inválida: $VERSAO"; exit 1 ;; esac
           id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq "map(select(.tag_name == \"$VERSAO\")) | .[0].id // empty")
           if [ -z "$id" ]; then
+            instalar="Instale pelo arquivo do seu sistema: Windows (.exe ou .msi), Linux (.AppImage ou .deb) ou Mac (.dmg). Depois de instalado, o Open Office se atualiza sozinho."
+            mudou="$(printf '%s' "${MSG:-}" | head -1)"
+            if [ -n "$mudou" ]; then corpo="$(printf '%s\n\n%s' "$mudou" "$instalar")"; else corpo="$instalar"; fi
             id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
               -f tag_name="$VERSAO" -f target_commitish="$GITHUB_SHA" -f name="Open Office $VERSAO" -F draft=true \
-              -f body="Instale pelo arquivo do seu sistema: Windows (.exe ou .msi), Linux (.AppImage ou .deb) ou Mac (.dmg). Depois de instalado, o Open Office se atualiza sozinho." \
-              --jq .id)
+              -f body="$corpo" --jq .id)
           fi
           echo "release $VERSAO: $id"
           [ -n "$id" ]
           echo "id=$id" >> "$GITHUB_OUTPUT"
   app:
     needs: rascunho
+    if: needs.rascunho.outputs.pular != '1'
+    env:
+      VERSAO: ${{ needs.rascunho.outputs.versao }}
     strategy:
       fail-fast: false
       matrix:
@@ -120,6 +162,9 @@ jobs:
   # O Mac fica fora do "publicar": quando o GitHub tiver máquina livre, ele acrescenta os arquivos na release.
   mac:
     needs: rascunho
+    if: needs.rascunho.outputs.pular != '1'
+    env:
+      VERSAO: ${{ needs.rascunho.outputs.versao }}
     strategy:
       fail-fast: false
       matrix:
@@ -192,6 +237,7 @@ jobs:
 
   publicar:
     needs: [rascunho, app]
+    if: needs.rascunho.outputs.pular != '1'
     runs-on: ubuntu-latest
     steps:
       - name: Publicar a release

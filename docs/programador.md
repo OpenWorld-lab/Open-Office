@@ -48,9 +48,11 @@ Migration nova vira um arquivo `database/sqlite/NNN-nome.sql` e uma linha em `MI
 
 ## Publicar uma versão
 
-1. Suba o número em `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `package.json`.
-2. Envie a tag: `git tag v0.1.1 && git push origin v0.1.1`.
-3. O workflow `release` testa, gera os instaladores e o `latest.json` e publica a release. Windows e Linux são obrigatórios; o Mac entra quando o GitHub tiver máquina livre.
+É automático: cada push na `main` publica uma versão nova, subindo o último número (v0.1.0 → v0.1.1). O workflow `release` testa, gera os instaladores e o `latest.json` e publica. Windows e Linux são obrigatórios; o Mac entra quando o GitHub tiver máquina livre.
+
+- Mudanças só em `*.md`, `docs/`, `specs/`, `tasks/` e `e2e/` não geram versão.
+- Para pular de número (ex.: v0.2.0), mude a versão em `src-tauri/tauri.conf.json` no mesmo push: se for maior que a última tag, vale ela.
+- Antes de enviar mudanças no app, rode o ponta a ponta local (`npx tauri build --debug --no-bundle && npm run e2e`), porque ele ainda não roda no CI (ver `tasks/001`).
 
 ### Chave do updater
 

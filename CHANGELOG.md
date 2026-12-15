@@ -55,3 +55,7 @@
 - Primeira versão pública, com instaladores assinados para o updater: Windows (.exe e .msi) e Linux (.AppImage, .deb e .rpm). O Mac foi cancelado pelo GitHub por falta de máquina e entra quando o trabalho rodar de novo.
 - Chave do updater: a privada fica em `~/.tauri/open-office.key` no PC do dono do projeto e no segredo `TAURI_SIGNING_PRIVATE_KEY`; sem ela não dá para publicar atualizações. Guardar uma cópia em lugar seguro.
 - Página do Open Office no site da Open World (open-office.html), com cartão na página inicial.
+
+## 2026-12-15 — Versão automática
+
+- Ligada a versão a cada push na `main` (spec 009), a pedido do dono do projeto: sobe o último número; a versão do `tauri.conf.json` vale quando for maior (para pular para v0.2.0 etc.). Mudanças só em documentação, specs, tarefas e e2e não geram versão. Uma execução por vez, para dois pushes não pegarem o mesmo número.

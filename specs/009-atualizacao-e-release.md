@@ -1,6 +1,6 @@
 # 009 — Atualização e versões
 
-- **Versões:** push na `main` com o CI verde publica uma versão nova (sobe o último número, como no Open-LLMs). Tag `v*` enviada à mão vira a versão com aquele número.
+- **Versões:** cada push na `main` publica uma versão nova: sobe o último número (v0.1.0 → v0.1.1), como no Open-LLMs. Mudanças só em documentação, specs, tarefas e testes de ponta a ponta não geram versão. Para pular de número (ex.: v0.2.0), muda-se a versão em `src-tauri/tauri.conf.json`: se for maior que a última tag, vale ela. Tag `v*` enviada à mão também vira a versão com aquele número. A versão só sai com os testes do núcleo e da interface passando no Windows e no Linux.
 - **Arquivos da release:** instalador do Windows (.msi e .exe), Linux (AppImage e .deb), macOS (.dmg, Intel e Apple Silicon), e o `latest.json` do updater.
 - **Atualização:** o app confere a última versão ao abrir (no máximo uma vez a cada 6 horas), baixa em segundo plano e aplica ao reabrir. Atualizações são assinadas com a chave do updater do Tauri (a chave privada fica nos segredos do GitHub).
 - **Sem atualização automática:** a variável `OPEN_OFFICE_NO_UPDATE=1` desliga (para testes).
