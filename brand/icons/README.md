@@ -1,8 +1,6 @@
 # Ícones do Open Office
 
-Um ícone por app, todos com a mesma base do Open World: cantos bem redondos, degradê na diagonal (de cima à esquerda para baixo à direita), linhas brancas com pontas redondas e o arco de órbita ao fundo, tirado do anel da marca.
-
-A cor de cada um segue a que as pessoas já ligam ao tipo de app, para achar rápido. O desenho é nosso: nada de letras ou formas copiadas de outros programas.
+Um ícone por app, no estilo dos pacotes de escritório modernos: camadas de cor com profundidade e a letra do app num selo na frente. O toque do Open World é o selo: redondo, com o anel em degradê da marca (`#38c8ff` → `#1d4ed8`) em volta. Assim a família lembra um pacote de escritório, mas é nossa.
 
 ![Amostra dos ícones](amostra.png)
 
