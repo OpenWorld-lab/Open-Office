@@ -1,6 +1,6 @@
 import { For, Show, createResource, createSignal, onCleanup, onMount } from "solid-js";
 import { APPS, appPorId, icone } from "../apps";
-import { api } from "../api";
+import { api, dentroDoApp } from "../api";
 import { quandoFoi } from "../kit/tempo";
 import Busca from "./Busca";
 import Configuracoes from "./Configuracoes";
@@ -12,6 +12,7 @@ export default function Launcher() {
   const abrir = (app: string, item: number | null = null, tipo: "nota" | "lista" | "tarefa" | null = null) =>
     api.abrirApp(app, item, tipo).catch(() => {});
   const [config, setConfig] = createSignal(false);
+  const [atualizacao, setAtualizacao] = createSignal<string | null>(null);
   let campo: HTMLInputElement | undefined;
 
   const atalho = (e: KeyboardEvent) => {
@@ -22,7 +23,13 @@ export default function Launcher() {
     }
   };
   const aoVoltar = () => recarregarRecentes();
-  onMount(() => {
+  onMount(async () => {
+    api.atualizacaoPronta().then(setAtualizacao).catch(() => {});
+    if (dentroDoApp) {
+      const { listen } = await import("@tauri-apps/api/event");
+      const parar = await listen<string>("atualizacao-pronta", (e) => setAtualizacao(e.payload));
+      onCleanup(parar);
+    }
     window.addEventListener("keydown", atalho);
     window.addEventListener("focus", aoVoltar);
   });
@@ -81,6 +88,10 @@ export default function Launcher() {
           )}
         </For>
       </section>
+
+      <Show when={atualizacao()}>
+        {(v) => <p class="atualizacao" role="status">A versão {v()} já foi baixada. Ela entra quando você fechar o Open Office.</p>}
+      </Show>
 
       <Show when={config()}>
         <Configuracoes info={info() ?? null} fechar={() => setConfig(false)} />

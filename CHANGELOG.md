@@ -38,3 +38,13 @@
 - **Bandeja e instância única:** fechar o launcher deixa o app na bandeja (pode desligar em Configurações); abrir de novo só traz a janela para a frente.
 - **Arrastar:** o tratamento de arrastar arquivos do Tauri fica desligado nas janelas dos apps, para o arrastar da página funcionar (tarefas no quadro e imagens nas notas).
 - **Apagar tarefa:** é definitivo, com confirmação; não há lixeira de tarefas.
+
+## 2026-12-15 — Backup, atualização e release (Fase 4)
+
+- **Versões por tag, por enquanto:** a release sai quando uma tag `v*` é enviada (ou pelo botão do workflow). Publicar a cada push na `main` (spec 009) fica desligado até a primeira versão ser aprovada pelo dono do projeto.
+- **Mac não trava nada:** o GitHub às vezes não tem máquina Mac livre e cancela o trabalho. No CI e na release o Mac roda, mas não bloqueia; Windows e Linux são obrigatórios. O app do Mac ainda não é assinado pela Apple.
+- **Updater liga com a chave:** o código do updater já vai no app, mas só liga quando `src-tauri/updater.pub` tem a chave pública e o segredo `TAURI_SIGNING_PRIVATE_KEY` existe no repositório. Sem a chave, as versões saem sem atualização automática.
+- **Atualização entra ao fechar:** a versão nova é baixada em segundo plano e instalada quando o app fecha (no Windows, instalador em modo passivo).
+- **Backup manual:** salva só o banco (`.db`); as imagens das notas ficam em `anexos/` e precisam ser copiadas à parte. Restaurar guarda antes uma cópia do estado atual e recarrega todas as janelas.
+- **Ponta a ponta:** roda no Windows contra o app de verdade, ligando a porta de depuração do WebView2. Diálogos do sistema (salvar, abrir, confirmar) não entram nesse teste; backup e restauração são testados no núcleo.
+- **Bug corrigido:** abrir janela a partir de um comando síncrono do Tauri trava o app no Windows; `abrir_app` virou assíncrono. Achado pelo teste de ponta a ponta.

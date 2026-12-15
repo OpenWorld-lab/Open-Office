@@ -1,16 +1,40 @@
-import { For, createSignal, onMount } from "solid-js";
+import { For, Show, createResource, createSignal, onMount } from "solid-js";
+import { ask, open, save } from "@tauri-apps/plugin-dialog";
 import { api, type Info } from "../api";
 import { TEMAS, aplicarTema, eTema, type Tema } from "../kit/tema";
 
 export default function Configuracoes(props: { info: Info | null; fechar: () => void }) {
   const [tema, setTema] = createSignal<Tema>("sistema");
   const [bandeja, setBandeja] = createSignal(true);
+  const [copias, { refetch: recarregarCopias }] = createResource(() => api.backups().catch(() => []));
+  const [msg, setMsg] = createSignal("");
+  const hoje = () => new Date().toLocaleDateString("sv-SE");
+  const dataBonita = (dia: string) => new Date(`${dia}T12:00`).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" });
+  const tentar = async (fazer: () => Promise<unknown>) => {
+    try { await fazer(); } catch (e) { setMsg(String(e)); }
+  };
+  const fazerBackup = () => tentar(async () => {
+    const destino = await save({ defaultPath: `open-office-${hoje()}.db`, filters: [{ name: "Backup do Open Office", extensions: ["db"] }] });
+    if (!destino) return;
+    await api.fazerBackup(destino);
+    setMsg("Backup salvo. As imagens das notas ficam na pasta anexos, dentro da pasta de dados.");
+  });
+  const restaurar = (origem?: string) => tentar(async () => {
+    const arquivo = origem ?? (await open({ filters: [{ name: "Backup do Open Office", extensions: ["db"] }] }));
+    if (typeof arquivo !== "string") return;
+    const ok = await ask("Suas notas e tarefas de agora vão ser trocadas pelas do backup. Antes, o Open Office guarda uma cópia do que está aqui agora, na pasta backups.", {
+      title: "Restaurar este backup?", kind: "warning", okLabel: "Restaurar", cancelLabel: "Cancelar",
+    });
+    if (!ok) return;
+    await api.restaurar(arquivo);
+  });
   let dialogo: HTMLDialogElement | undefined;
 
   onMount(async () => {
     dialogo?.showModal();
     const salvo = await api.configLer("tema").catch(() => null);
     if (eTema(salvo)) setTema(salvo);
+    recarregarCopias();
     setBandeja((await api.configLer("bandeja").catch(() => null)) !== "nao");
   });
 
@@ -39,6 +63,29 @@ export default function Configuracoes(props: { info: Info | null; fechar: () => 
             )}
           </For>
         </div>
+      </section>
+
+      <section>
+        <h3>Backup</h3>
+        <p class="sub">Todo dia, na primeira vez que abre, o Open Office guarda uma cópia. Ficam as 7 mais novas.</p>
+        <div class="botoes">
+          <button class="botao" onClick={fazerBackup}>Fazer backup agora</button>
+          <button class="botao fantasma" onClick={() => restaurar()}>Restaurar de um arquivo…</button>
+        </div>
+        <Show when={(copias() ?? []).length > 0}>
+          <ul class="copias">
+            <For each={copias()}>
+              {(c) => (
+                <li>
+                  <span>{dataBonita(c.dia)}</span>
+                  <span class="tam">{(c.tamanho / 1024).toFixed(0)} KB</span>
+                  <button class="botao fantasma" onClick={() => restaurar(c.arquivo)}>Restaurar</button>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
+        <Show when={msg()}><p class="sub msg" role="status">{msg()}</p></Show>
       </section>
 
       <section>

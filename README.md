@@ -1,10 +1,30 @@
 # Open Office
 
-Pacote de produtividade para o computador: notas, tarefas e, aos poucos, textos, planilhas, apresentações, agenda, e-mail e conversas. Leve, funciona sem internet, sem conta e sem coletar nada. Seus dados ficam no seu computador.
+Notas, tarefas e, aos poucos, textos, planilhas, apresentações, agenda, e-mail e conversas. Leve, funciona sem internet, sem conta e sem coletar nada: seus dados ficam no seu computador.
 
-![Ícones dos apps](brand/icons/amostra.png)
+![Launcher do Open Office](docs/imagens/launcher-busca.png)
 
-**Situação:** em planejamento. A primeira versão vai trazer o launcher, o Open Notes e o Open Tasks. O plano completo está em [specs/](specs/INDEX.md).
+## O que já tem
+
+- **Open Notes:** anotações em Markdown com prévia ao vivo, pastas, etiquetas, histórico de versões, lixeira, imagens coladas e exportação para `.md`.
+- **Open Tasks:** listas, "Hoje", prazos, lembretes, repetição, subtarefas e quadro Kanban.
+- **Launcher:** busca em tudo com `Ctrl+K`, recentes, tema claro e escuro, backup diário e restauração.
+
+![Open Notes](docs/imagens/notes.png)
+![Open Tasks](docs/imagens/tasks-quadro.png)
+
+Em breve: Open Word, Open Excel, Open Slides, Open Calendar, Open Mail e Open Teams.
+
+## Instalar
+
+Baixe o instalador do seu sistema na [última versão](https://github.com/OpenWorld-lab/Open-Office/releases/latest): Windows, Linux ou macOS. Depois de instalado, o Open Office se atualiza sozinho.
+
+## Documentação
+
+- [Guia de uso](docs/usuario.md)
+- [Guia de administração](docs/administrador.md): dados, backup, atualização
+- [Guia de programação](docs/programador.md): rodar, testar, publicar
+- [Especificações](specs/INDEX.md)
 
 ## Licença
 

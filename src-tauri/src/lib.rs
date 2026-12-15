@@ -1,3 +1,5 @@
+mod atualizar;
+mod backup;
 mod db;
 mod launcher;
 mod notes;
@@ -27,7 +29,7 @@ fn erro(e: rusqlite::Error) -> String {
     e.to_string()
 }
 
-fn agora() -> i64 {
+pub(crate) fn agora() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
@@ -117,8 +119,9 @@ fn abrir_janela(app: &tauri::AppHandle, id: &str, item: Option<Item>) -> Result<
     Ok(())
 }
 
+/// Assíncrono de propósito: criar janela num comando síncrono trava o app no Windows.
 #[tauri::command]
-fn abrir_app(app: tauri::AppHandle, id: String, item_id: Option<i64>, tipo: Option<String>) -> Result<(), String> {
+async fn abrir_app(app: tauri::AppHandle, id: String, item_id: Option<i64>, tipo: Option<String>) -> Result<(), String> {
     let padrao = if id == "open-notes" { "nota" } else { "lista" };
     let item = item_id.map(|i| Item { tipo: tipo.unwrap_or_else(|| padrao.into()), id: i });
     abrir_janela(&app, &id, item)
@@ -388,6 +391,44 @@ fn tarefas_importar(estado: St, arquivo: PathBuf) -> Result<i64, String> {
     tasks::importar_lista(&*estado.banco()?, &arquivo, agora())
 }
 
+// ---------- atualização ----------
+
+#[tauri::command]
+fn atualizacao_pronta(app: tauri::AppHandle) -> Option<String> {
+    atualizar::versao_pronta(&app)
+}
+
+// ---------- backup ----------
+
+#[tauri::command]
+fn backup_listar(estado: St) -> Vec<backup::Copia> {
+    backup::listar(&estado.home)
+}
+
+#[tauri::command]
+fn backup_fazer(estado: St, destino: PathBuf) -> Result<(), String> {
+    backup::fazer(&*estado.banco()?, &destino)
+}
+
+/// Troca os dados pelos do arquivo e avisa todas as janelas para recarregar.
+#[tauri::command]
+fn backup_restaurar(app: tauri::AppHandle, estado: St, origem: PathBuf) -> Result<String, String> {
+    let carimbo = chrono::Local::now().format("%Y-%m-%d-%H%M%S").to_string();
+    let mut c = estado.banco()?;
+    let seguranca = backup::restaurar(&mut c, &estado.home, &origem, &carimbo)?;
+    drop(c);
+    let _ = app.emit("dados-restaurados", ());
+    Ok(seguranca.display().to_string())
+}
+
+fn backup_do_dia(app: &tauri::AppHandle) {
+    if let Some(e) = app.try_state::<Estado>() {
+        if let Ok(c) = e.banco() {
+            let _ = backup::diario(&c, &e.home, chrono::Local::now().date_naive());
+        }
+    }
+}
+
 // ---------- lembretes ----------
 
 #[tauri::command]
@@ -441,6 +482,7 @@ fn janela_lembretes(app: &tauri::AppHandle) {
 fn vigiar_lembretes(app: tauri::AppHandle) {
     use tauri_plugin_notification::NotificationExt;
     std::thread::spawn(move || loop {
+        backup_do_dia(&app); // só copia na primeira vez do dia
         let chegando = app
             .try_state::<Estado>()
             .and_then(|e| e.banco().ok().and_then(|c| tasks::lembretes_chegando(&c, agora()).ok()))
@@ -533,6 +575,11 @@ pub fn run() {
             app.asset_protocol_scope().allow_directory(&anexos, false)?;
             app.manage(Estado { banco: Mutex::new(banco), home });
             bandeja(app)?;
+            app.manage(atualizar::Pronta::default());
+            if atualizar::ligada() {
+                app.handle().plugin(atualizar::plugin())?;
+                atualizar::conferir(app.handle().clone());
+            }
             vigiar_lembretes(app.handle().clone());
             Ok(())
         })
@@ -591,7 +638,16 @@ pub fn run() {
             lembretes_na_tela,
             lembrete_adiar,
             lembrete_dispensar,
+            backup_listar,
+            backup_fazer,
+            backup_restaurar,
+            atualizacao_pronta,
         ])
-        .run(tauri::generate_context!())
-        .expect("erro ao abrir o Open Office");
+        .build(tauri::generate_context!())
+        .expect("erro ao abrir o Open Office")
+        .run(|app, ev| {
+            if let tauri::RunEvent::Exit = ev {
+                atualizar::instalar_se_pronta(app);
+            }
+        });
 }

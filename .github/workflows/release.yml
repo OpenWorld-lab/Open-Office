@@ -1,0 +1,126 @@
+name: release
+
+# Uma tag v* (ex.: v0.1.0) gera a versão com aquele número: instaladores para
+# Windows, Linux e Mac e o latest.json do updater.
+# Windows e Linux publicam a release; o Mac entra quando o GitHub tiver máquina livre.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: "Versão (ex.: v0.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  VERSAO: ${{ github.event.inputs.versao || github.ref_name }}
+
+jobs:
+  rascunho:
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.r.outputs.id }}
+    steps:
+      - name: Criar a release (rascunho)
+        id: r
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          case "$VERSAO" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "versão inválida: $VERSAO"; exit 1 ;; esac
+          gh release view "$VERSAO" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$VERSAO" -R "$GITHUB_REPOSITORY" --draft --title "Open Office $VERSAO" \
+              --notes "Instale pelo arquivo do seu sistema. Depois de instalado, o Open Office se atualiza sozinho."
+          echo "id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"$VERSAO\") | .id")" >> "$GITHUB_OUTPUT"
+
+  app:
+    needs: rascunho
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { so: windows-latest, alvo: "", obrigatorio: true }
+          - { so: ubuntu-22.04, alvo: "", obrigatorio: true }
+          - { so: macos-latest, alvo: "--target aarch64-apple-darwin", obrigatorio: false }
+          - { so: macos-latest, alvo: "--target x86_64-apple-darwin", obrigatorio: false }
+    runs-on: ${{ matrix.so }}
+    continue-on-error: ${{ !matrix.obrigatorio }}
+    timeout-minutes: 60
+    steps:
+      # O repositório usa SHA-256; actions/checkout ainda não busca esse formato.
+      - name: Baixar o código
+        shell: bash
+        run: |
+          git clone --no-checkout "https://github.com/${{ github.repository }}.git" .
+          git checkout "${{ github.sha }}"
+
+      - name: Dependências do Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+      - name: Testes
+        if: matrix.obrigatorio
+        shell: bash
+        run: |
+          npm test
+          cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Versão e assinatura do updater
+        shell: bash
+        env:
+          CHAVE: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          node -e '
+            const fs = require("fs"); const f = "src-tauri/tauri.conf.json";
+            const j = JSON.parse(fs.readFileSync(f, "utf8"));
+            j.version = process.env.VERSAO.replace(/^v/, "");
+            j.bundle.createUpdaterArtifacts = Boolean(process.env.CHAVE) && fs.readFileSync("src-tauri/updater.pub", "utf8").trim() !== "";
+            fs.writeFileSync(f, JSON.stringify(j, null, 2));
+            console.log("versão", j.version, "| updater assinado:", j.bundle.createUpdaterArtifacts);
+          '
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          releaseId: ${{ needs.rascunho.outputs.id }}
+          args: ${{ matrix.alvo }}
+          includeUpdaterJson: true
+
+  publicar:
+    needs: [rascunho, app]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publicar a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          n=$(gh release view "$VERSAO" -R "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name | select(test("\\.(msi|exe|AppImage|deb)$"))] | length')
+          [ "$n" -ge 3 ] || { echo "faltam instaladores do Windows ou do Linux ($n)"; exit 1; }
+          gh release edit "$VERSAO" -R "$GITHUB_REPOSITORY" --draft=false --latest

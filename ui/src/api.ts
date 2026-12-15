@@ -13,7 +13,13 @@ export type Info = { versao: string; pasta_dados: string; versao_banco: number }
 export type Recente = { app: string; item_id: number; titulo: string; aberto_em: number };
 export type Achado = { app: string; item_id: number; titulo: string; trecho: string };
 
+export type Copia = { arquivo: string; dia: string; tamanho: number };
+
 export const api = {
+  atualizacaoPronta: () => chamar<string | null>("atualizacao_pronta", {}, null),
+  backups: () => chamar<Copia[]>("backup_listar", {}, []),
+  fazerBackup: (destino: string) => chamar<void>("backup_fazer", { destino }, undefined),
+  restaurar: (origem: string) => chamar<string>("backup_restaurar", { origem }, ""),
   info: () => chamar<Info | null>("info", {}, null),
   recentes: () => chamar<Recente[]>("recentes", {}, []),
   buscar: (texto: string) => chamar<Achado[]>("buscar", { texto }, []),

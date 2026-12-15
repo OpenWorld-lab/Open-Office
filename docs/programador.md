@@ -1,0 +1,62 @@
+# Guia de programação
+
+Leia antes o [AGENTS.md](../AGENTS.md) e as [specs](../specs/INDEX.md). As specs são a fonte da verdade; decisões já tomadas estão no [CHANGELOG](../CHANGELOG.md).
+
+## Estrutura
+
+```
+src-tauri/src/
+  lib.rs        comandos do Tauri, janelas, bandeja, lembretes, arranque
+  db.rs         abre o SQLite e aplica as migrations de database/sqlite/
+  launcher.rs   recentes, busca global (FTS5), configurações
+  notes.rs      open-notes: pastas, notas, versões, lixeira, anexos, .md
+  tasks.rs      open-tasks: listas, tarefas, Kanban, repetição, lembretes, .md
+  backup.rs     backup diário/manual e restauração
+  atualizar.rs  updater (liga só quando src-tauri/updater.pub tem a chave)
+ui/src/
+  launcher/  notes/  tasks/  kit/ (tokens do Open-Build, tema, ícones)
+database/sqlite/  migrations numeradas (001, 002, 003…)
+e2e/              teste de ponta a ponta contra o app de verdade
+```
+
+A interface fala com o núcleo só por comandos do Tauri (`invoke`); não há API HTTP. Cada app abre na sua janela (`abrir_app`). Mudanças em tarefas avisam as janelas pelo evento `tarefas-mudaram`.
+
+## Rodar
+
+Precisa de Rust estável e Node 22 ou mais novo (no Linux, também `libwebkit2gtk-4.1-dev`, `libappindicator3-dev`, `librsvg2-dev` e `patchelf`).
+
+```
+npm ci
+npm run tauri dev
+```
+
+Para não mexer nos seus dados de verdade, rode com outra pasta: `OPEN_OFFICE_HOME=/tmp/oo npm run tauri dev`.
+
+## Testar
+
+| Comando | O que testa |
+|---|---|
+| `cargo test --manifest-path src-tauri/Cargo.toml` | Núcleo: banco, migrations, busca, notas, tarefas, repetição, lembretes, backup |
+| `npm test` | Lógica da interface (Vitest) |
+| `npx tauri build --debug --no-bundle && npm run e2e` | Ponta a ponta no app de verdade (Windows): abre o launcher, cria nota, busca, cria tarefa, lembrete, recentes, backup |
+
+Os testes nunca usam a pasta de dados real. O CI roda tudo a cada push no Windows, no Linux e no Mac; o de ponta a ponta roda no Windows.
+
+## Banco de dados
+
+Migration nova vira um arquivo `database/sqlite/NNN-nome.sql` e uma linha em `MIGRATIONS` (`src-tauri/src/db.rs`). Cada uma roda uma vez, numa transação, e o número aplicado fica em `PRAGMA user_version`. Nunca edite uma migration que já saiu numa versão.
+
+## Publicar uma versão
+
+1. Suba o número em `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `package.json`.
+2. Envie a tag: `git tag v0.1.1 && git push origin v0.1.1`.
+3. O workflow `release` testa, gera os instaladores e o `latest.json` e publica a release. Windows e Linux são obrigatórios; o Mac entra quando o GitHub tiver máquina livre.
+
+### Chave do updater
+
+As atualizações automáticas só ligam com uma chave de assinatura:
+1. `npx tauri signer generate -w ~/.tauri/open-office.key` cria a chave.
+2. A chave pública vai em `src-tauri/updater.pub`.
+3. A privada vai no segredo `TAURI_SIGNING_PRIVATE_KEY` do repositório (e a senha, se tiver, em `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`).
+
+Sem a chave, as versões saem normalmente, só sem atualização automática.

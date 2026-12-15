@@ -12,6 +12,9 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-22.04, macos-latest]
     runs-on: ${{ matrix.os }}
+    # O GitHub às vezes não tem máquina Mac livre; isso não deve travar o resto.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    timeout-minutes: 45
     steps:
       # O repositório usa SHA-256; actions/checkout ainda não busca esse formato.
       - name: Baixar o código
@@ -44,3 +47,8 @@ jobs:
         run: npm run build
       - name: Testes do núcleo
         run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Ponta a ponta (o app de verdade, no Windows)
+        if: runner.os == 'Windows'
+        run: |
+          npx tauri build --debug --no-bundle
+          npm run e2e
