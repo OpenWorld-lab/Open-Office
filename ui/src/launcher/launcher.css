@@ -1,0 +1,18 @@
+.launcher { max-width: 1040px; margin: 0 auto; padding: 32px 28px; }
+.topo { display: flex; align-items: center; gap: 16px; margin-bottom: 28px; }
+.marca { width: 56px; height: 56px; }
+.topo h1 { margin: 0; font: 600 var(--text-page-title) var(--font-bold); }
+.sub { margin: 2px 0 0; color: var(--text2); font-size: var(--text-muted); }
+.micro-label { margin: 0 0 12px; }
+.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.app { position: relative; display: grid; grid-template-columns: 48px 1fr; grid-template-rows: auto auto; column-gap: 14px;
+  align-items: center; text-align: left; color: var(--text); padding: 16px; cursor: pointer; font: inherit;
+  transition: transform var(--dur-hover) var(--ease-out-expo), background var(--dur-hover); }
+.app img { grid-row: span 2; width: 48px; height: 48px; }
+.app .nome { font: 600 var(--text-title) var(--font-bold); }
+.app .desc { color: var(--text3); font-size: var(--text-small); }
+.app:not(:disabled):hover { transform: translateY(-2px); background: var(--surface-hover); }
+.app:disabled { cursor: default; }
+.app:disabled img, .app:disabled .nome { opacity: .55; }
+.embreve { position: absolute; top: 10px; right: 10px; background: var(--primary-subtle); color: var(--primary-ink); }
+.rodape { margin-top: 28px; color: var(--text3); font-size: var(--text-small); }

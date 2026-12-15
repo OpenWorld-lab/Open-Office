@@ -1,4 +1,5 @@
 -- 001: esquema inicial (open-notes, open-tasks, recentes, busca)
+-- A versao (PRAGMA user_version) e gravada pelo app depois de cada migration.
 CREATE TABLE pastas (
   id INTEGER PRIMARY KEY, pai_id INTEGER REFERENCES pastas(id) ON DELETE CASCADE,
   nome TEXT NOT NULL, ordem INTEGER NOT NULL DEFAULT 0
