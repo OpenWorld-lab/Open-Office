@@ -19,4 +19,5 @@ export const api = {
   buscar: (texto: string) => chamar<Achado[]>("buscar", { texto }, []),
   configLer: (chave: string) => chamar<string | null>("config_ler", { chave }, null),
   configGravar: (chave: string, valor: string) => chamar<void>("config_gravar", { chave, valor }, undefined),
+  abrirApp: (id: string, itemId: number | null = null) => chamar<void>("abrir_app", { id, itemId }, undefined),
 };

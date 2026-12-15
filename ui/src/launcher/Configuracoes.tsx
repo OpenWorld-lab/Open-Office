@@ -16,6 +16,7 @@ export default function Configuracoes(props: { info: Info | null; fechar: () => 
     setTema(t);
     aplicarTema(t);
     api.configGravar("tema", t).catch(() => {});
+    localStorage.setItem("tema", t); // avisa as outras janelas
   };
 
   return (

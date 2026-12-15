@@ -2,3 +2,25 @@
 html, body { margin: 0; height: 100%; }
 body { -webkit-font-smoothing: antialiased; user-select: none; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--radius-small); }
+
+/* Botões e campos comuns a todos os apps */
+.botao { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--border);
+  border-radius: var(--radius-button); background: var(--surface); color: var(--text); font: 600 13px var(--font-bold); cursor: pointer;
+  transition: background var(--dur-hover), transform var(--dur-hover) var(--ease-out-expo); white-space: nowrap; }
+.botao:hover { background: var(--surface-hover); }
+.botao:active { transform: scale(.97); }
+.botao.primario { border: 0; background: var(--action, var(--primary)); color: #fff; box-shadow: var(--glow-primary, none); }
+.botao.primario:hover { filter: brightness(1.1); }
+.botao.fantasma { border-color: transparent; background: transparent; color: var(--text2); }
+.botao.fantasma:hover { background: var(--surface-hover); color: var(--text); }
+.botao.perigo { color: var(--danger-ink); }
+.botao.perigo:hover { background: var(--danger-subtle); color: var(--danger-ink); }
+.campo { height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--bg2);
+  color: var(--text); font: inherit; user-select: text; }
+.campo::placeholder { color: var(--text3); }
+.campo:focus { outline: none; border-color: var(--primary); }
+.icone-botao { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: var(--radius-button);
+  background: transparent; color: var(--text2); cursor: pointer; font: inherit; }
+.icone-botao:hover { background: var(--surface-hover); color: var(--text); }
+.icone-botao.ligado { background: var(--primary-subtle); color: var(--primary-ink); }
+@media (prefers-reduced-motion: reduce) { .botao { transition: none; } }

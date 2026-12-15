@@ -7,4 +7,16 @@ import Launcher from "./launcher/Launcher";
 
 aplicarTema();
 api.configLer("tema").then((t) => eTema(t) && aplicarTema(t)).catch(() => {});
-render(() => <Launcher />, document.getElementById("app")!);
+// Outra janela trocou o tema: segue junto.
+window.addEventListener("storage", (e) => e.key === "tema" && eTema(e.newValue) && aplicarTema(e.newValue));
+
+const params = new URLSearchParams(location.search);
+const item = Number(params.get("item")) || null;
+const raiz = document.getElementById("app")!;
+if (params.get("app") === "open-notes") {
+  document.title = "Open Notes";
+  // Carrega o editor só na janela do Notes; o launcher abre mais rápido.
+  import("./notes/Notes").then(({ default: Notes }) => render(() => <Notes itemInicial={item} />, raiz));
+} else {
+  render(() => <Launcher />, raiz);
+}

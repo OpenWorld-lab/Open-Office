@@ -19,3 +19,11 @@
 - **API:** não há API HTTP (a interface fala com o núcleo por comandos do Tauri), então não há `openapis.yml` por enquanto.
 - **Nome:** mantido "Open Office" por decisão do dono do projeto, ciente do risco de confusão com a marca Apache OpenOffice.
 - **Ícones:** `brand/icons/*.png` gerados com IA no estilo fluido de 2025, com a inicial do nome do app numa placa (O, W, E, S, N, ✓, C, M, T). Letras e desenhos copiados de outros programas foram recusados para não violar marcas.
+
+## 2026-12-15 — Open Notes (Fase 2)
+
+- **Título da nota:** é a primeira linha com texto (sem `#`); não há campo de título separado.
+- **Histórico:** cada versão guarda o estado *anterior* a uma mudança, no máximo uma a cada 10 minutos, até 50. Restaurar uma versão guarda o texto atual antes, então dá para desfazer.
+- **Prévia ao vivo:** a marcação aparece só na linha do cursor enquanto o editor tem foco; nota aberta sem foco (e na lixeira) aparece toda formatada.
+- **Apagar pasta:** apaga as subpastas e manda as notas delas para a lixeira (restauradas, voltam sem pasta).
+- **Imagens:** só imagens (png, jpg, gif, webp, bmp, avif, svg) entram em `anexos/`, com nome pelo hash; o app só libera essa pasta para a janela ler.

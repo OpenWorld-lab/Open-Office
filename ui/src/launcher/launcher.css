@@ -22,7 +22,8 @@
 .resultados { position: absolute; z-index: 10; top: 46px; left: 0; right: 0; max-height: 60vh; overflow: auto; padding: 6px 14px 12px; }
 .resultados .micro-label { margin: 12px 0 4px; }
 .resultados .micro-label img { width: 16px; height: 16px; }
-.achado { display: grid; gap: 2px; padding: 8px 10px; margin: 0 -10px; border-radius: var(--radius-button); }
+.achado { display: grid; gap: 2px; width: calc(100% + 20px); padding: 8px 10px; margin: 0 -10px; border: 0; border-radius: var(--radius-button);
+  background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .achado:hover { background: var(--surface-hover); }
 .achado .titulo { font-weight: 600; }
 .achado .trecho { color: var(--text2); font-size: var(--text-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -31,7 +32,8 @@
 
 /* Recentes */
 .recentes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px 14px; }
-.recente { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-button); }
+.recente { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0;
+  border-radius: var(--radius-button); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .recente:hover { background: var(--surface-hover); }
 .recente img { width: 24px; height: 24px; }
 .recente .titulo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

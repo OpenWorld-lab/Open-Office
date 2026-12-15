@@ -8,7 +8,7 @@ export type App = {
 
 /** Os apps do Open Office, na ordem em que aparecem no launcher (specs/001). */
 export const APPS: App[] = [
-  { id: "open-notes", nome: "Open Notes", descricao: "Anotações", pronto: false },
+  { id: "open-notes", nome: "Open Notes", descricao: "Anotações", pronto: true },
   { id: "open-tasks", nome: "Open Tasks", descricao: "Tarefas e Kanban", pronto: false },
   { id: "open-word", nome: "Open Word", descricao: "Textos", pronto: false },
   { id: "open-excel", nome: "Open Excel", descricao: "Planilhas", pronto: false },
