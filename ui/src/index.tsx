@@ -26,6 +26,9 @@ if (params.get("app") === "open-notes") {
 } else if (params.get("app") === "open-calendar") {
   document.title = "Open Calendar";
   import("./calendar/Calendar").then(({ default: Calendar }) => render(() => <Calendar tipo={params.get("tipo")} item={item} />, raiz));
+} else if (params.get("app") === "open-excel") {
+  document.title = "Open Excel";
+  import("./excel/Excel").then(({ default: Excel }) => render(() => <Excel caminho={params.get("caminho")} />, raiz));
 } else if (params.get("app") === "open-word") {
   document.title = "Open Word";
   import("./word/Word").then(({ default: Word }) => render(() => <Word caminho={params.get("caminho")} />, raiz));

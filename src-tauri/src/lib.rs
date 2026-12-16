@@ -1,7 +1,9 @@
 mod atualizar;
 mod backup;
+mod calc;
 mod calendar;
 mod db;
+mod excel;
 mod launcher;
 mod notes;
 mod paths;
@@ -109,6 +111,7 @@ fn abrir_janela(app: &tauri::AppHandle, id: &str, item: Option<Item>) -> Result<
         "open-tasks" => ("Open Tasks", include_bytes!("../../brand/icons/open-tasks.png")),
         "open-calendar" => ("Open Calendar", include_bytes!("../../brand/icons/open-calendar.png")),
         "open-word" => ("Open Word", include_bytes!("../../brand/icons/open-word.png")),
+        "open-excel" => ("Open Excel", include_bytes!("../../brand/icons/open-excel.png")),
         _ => return Err("esse app ainda não está disponível".into()),
     };
     if let Some(janela) = app.get_webview_window(id) {
@@ -141,7 +144,7 @@ async fn abrir_app(app: tauri::AppHandle, id: String, item_id: Option<i64>, tipo
     let padrao = match id.as_str() {
         "open-notes" => "nota",
         "open-calendar" => "evento",
-        "open-word" => "arquivo",
+        "open-word" | "open-excel" => "arquivo",
         _ => "lista",
     };
     let item = match (item_id, caminho) {
@@ -626,22 +629,22 @@ fn word_esquecer(estado: St, caminho: String) -> Result<(), String> {
 
 #[tauri::command]
 fn word_rascunhos(estado: St) -> Vec<word::Rascunho> {
-    word::rascunhos(&estado.home)
+    word::rascunhos(&estado.home, "rascunhos")
 }
 
 #[tauri::command]
 fn word_guardar_rascunho(estado: St, id: String, json: String) -> Result<(), String> {
-    word::guardar_rascunho(&estado.home, &id, &json)
+    word::guardar_rascunho(&estado.home, "rascunhos", &id, &json)
 }
 
 #[tauri::command]
 fn word_ler_rascunho(estado: St, id: String) -> Result<String, String> {
-    word::ler_rascunho(&estado.home, &id)
+    word::ler_rascunho(&estado.home, "rascunhos", &id)
 }
 
 #[tauri::command]
 fn word_apagar_rascunho(estado: St, id: String) -> Result<(), String> {
-    word::apagar_rascunho(&estado.home, &id)
+    word::apagar_rascunho(&estado.home, "rascunhos", &id)
 }
 
 // ---------- atualização ----------
@@ -844,6 +847,7 @@ pub fn run() {
             app.manage(Estado { banco: Mutex::new(banco), home });
             bandeja(app)?;
             app.manage(atualizar::Pronta::default());
+            app.manage(excel::Excel::default());
             if atualizar::ligada() {
                 app.handle().plugin(atualizar::plugin())?;
                 atualizar::conferir(app.handle().clone());
@@ -937,6 +941,34 @@ pub fn run() {
             word_guardar_rascunho,
             word_ler_rascunho,
             word_apagar_rascunho,
+            excel::excel_novo,
+            excel::excel_abrir,
+            excel::excel_abrir_rascunho,
+            excel::excel_rascunhos,
+            excel::excel_apagar_rascunho,
+            excel::excel_recentes,
+            excel::excel_salvar,
+            excel::excel_salvar_como,
+            excel::excel_info,
+            excel::excel_janela,
+            excel::excel_conteudo,
+            excel::excel_definir,
+            excel::excel_limpar,
+            excel::excel_formatar,
+            excel::excel_largura,
+            excel::excel_copiar,
+            excel::excel_colar,
+            excel::excel_linhas_colunas,
+            excel::excel_aba_nova,
+            excel::excel_aba_renomear,
+            excel::excel_aba_apagar,
+            excel::excel_desfazer,
+            excel::excel_autosoma,
+            excel::excel_graficos,
+            excel::excel_grafico_criar,
+            excel::excel_grafico_mudar,
+            excel::excel_grafico_apagar,
+            excel::excel_xlsx_base64,
         ])
         .build(tauri::generate_context!())
         .expect("erro ao abrir o Open Office")

@@ -94,3 +94,18 @@ Para os lembretes chegarem com as janelas fechadas, deixe ligada a opção "Cont
 - **Markdown:** ao salvar em `.md`, as imagens vão para a pasta `nome_imagens/`. Se o documento tiver cor, alinhamento, fonte ou sublinhado, o app avisa que isso se perde.
 
 ![PDF exportado](imagens/word-pdf.png)
+
+## Open Excel
+
+![Open Excel com um orçamento e um gráfico](imagens/excel.png)
+
+- **Arquivos de verdade:** abre e salva `.xlsx` e `.csv` em qualquer pasta. Tudo é salvo sozinho, um segundo depois de cada mudança. Planilha nova vira rascunho até você clicar em **Salvar**.
+- **Digitar:** clique numa célula e escreva. **Enter** desce, **Tab** vai para a direita, **F2** edita o que já tem, **Delete** apaga. Números (`1.234,50`), moeda (`R$ 10`), porcentagem (`10%`) e datas (`25/12/2026`) são reconhecidos.
+- **Fórmulas em português:** começam com `=` e usam `;` entre os argumentos, como `=SOMA(B2:B5)`, `=SE(A1>10;"alto";"baixo")`, `=PROCV(...)`, `=MÉDIA(...)`. Enquanto escreve, clique numa célula para pôr a referência. O botão **Σ** faz a soma da coluna sozinho. Erros também vêm em português: `#DIV/0!`, `#VALOR!`, `#REF!`, `#NOME?`.
+- **Formatar:** negrito, itálico, sublinhado, cor do texto e do fundo, alinhamento, quebra de texto, bordas, formato do número (Geral, Número, Moeda, Porcentagem, Data, Texto) e casas decimais. Número que não cabe aparece como `###`: arraste a borda do título da coluna para alargar.
+- **Linhas e colunas:** clique com o botão direito no número da linha ou na letra da coluna para inserir ou apagar. As fórmulas se ajustam.
+- **Copiar e colar:** **Ctrl+C**, **Ctrl+X** e **Ctrl+V** funcionam dentro da planilha (as fórmulas acompanham) e com outros programas. **Ctrl+Z** desfaz até 100 passos.
+- **Abas:** o **+** no rodapé cria uma aba; clique duas vezes no nome para renomear.
+- **Gráficos:** selecione os dados com os títulos e escolha **Gráfico…** (colunas, barras, linhas ou pizza). Arraste pela barra de cima para mover e pelo canto para mudar o tamanho. O gráfico vai junto no `.xlsx`.
+- **Arquivos de outros programas:** valores, fórmulas, abas, formatação e larguras entram. Gráficos, filtros e macros feitos em outros programas ficam de fora; na primeira vez que salvar, o original fica guardado ao lado como `nome (original).xlsx`.
+- **`.csv`:** guarda só a aba atual e só os valores, separados por `;`, como o Brasil usa.

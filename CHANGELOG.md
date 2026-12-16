@@ -71,6 +71,17 @@
 - **Desenvolvimento em branch:** como cada push na `main` publica uma versão, apps novos são feitos numa branch e entram na `main` prontos e testados.
 - **Versão 0.2.0:** app novo sobe o número do meio.
 
+## 2026-12-17 — Open Excel (v0.4.0)
+
+- **Onde calcula:** a planilha inteira fica no núcleo em Rust (`calc/`); a tela pede só as células à vista. Assim 100 mil linhas não pesam na interface.
+- **Fórmulas:** o usuário escreve em português (`=SOMA(A1;B1)`, vírgula decimal); por dentro e no `.xlsx` ficam no padrão do Excel (`SUM(A1,B1)`), então o arquivo abre em qualquer planilha. Recálculo completo a cada mudança: simples e rápido o bastante para o tamanho alvo.
+- **Arredondamento:** na tela é "meio para cima" (12,5% com 0 casas = 13%), como as planilhas fazem, e não o "meio para o par" do Rust.
+- **Fidelidade:** o `.xlsx` salvo leva a planilha exata em `openoffice/planilha.json`, com a impressão digital das folhas. Se outro programa mexer, a cópia é ignorada e o arquivo é lido normalmente (umya-spreadsheet). Gravação com rust_xlsxwriter, que faz gráficos de verdade.
+- **CSV:** abre com `;`, `,` ou tab (descobre sozinho); salva com `;`, vírgula decimal e UTF-8 com BOM, que é o que abre certo nas planilhas em português.
+- **Número que não cabe:** aparece como `###`, e não cortado, para ninguém ler um valor pela metade.
+- **Digitação rápida:** Enter e Tab andam na hora e a gravação entra numa fila; teclas que chegam antes do editor pegar o foco vão para ele mesmo assim.
+- **Gancho de teste:** o comando `excel_xlsx_base64` devolve o `.xlsx` sem a janela de salvar; o teste de ponta a ponta usa `excel_salvar_como` direto.
+
 ## 2026-12-16 — Open Word (v0.3.0)
 
 - **Escolhas do dono:** arquivos `.docx` no computador (não no banco), folha A4 com quebra de página e PDF gerado pelo app.

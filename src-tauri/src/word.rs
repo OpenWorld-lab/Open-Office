@@ -66,23 +66,32 @@ pub fn gravar_imagens(pasta: &Path, imagens: &[(String, Vec<u8>)]) -> Result<(),
 
 // ---------- recentes ----------
 
+/// Recentes de um app de arquivos (open-word, open-excel).
 pub fn marcar_recente(c: &Connection, caminho: &str, titulo: &str, agora: i64) -> rusqlite::Result<()> {
+    marcar_recente_de(c, APP, caminho, titulo, agora)
+}
+
+pub fn marcar_recente_de(c: &Connection, app: &str, caminho: &str, titulo: &str, agora: i64) -> rusqlite::Result<()> {
     c.execute(
         "INSERT INTO arquivos_recentes (caminho, app, titulo, aberto_em) VALUES (?1, ?2, ?3, ?4)
          ON CONFLICT(caminho) DO UPDATE SET titulo = excluded.titulo, aberto_em = excluded.aberto_em",
-        params![caminho, APP, titulo, agora],
+        params![caminho, app, titulo, agora],
     )?;
     c.execute(
         "DELETE FROM arquivos_recentes WHERE app = ?1 AND caminho NOT IN
          (SELECT caminho FROM arquivos_recentes WHERE app = ?1 ORDER BY aberto_em DESC LIMIT ?2)",
-        params![APP, MAX_RECENTES],
+        params![app, MAX_RECENTES],
     )?;
     Ok(())
 }
 
 pub fn recentes(c: &Connection) -> rusqlite::Result<Vec<Recente>> {
+    recentes_de(c, APP)
+}
+
+pub fn recentes_de(c: &Connection, app: &str) -> rusqlite::Result<Vec<Recente>> {
     let mut q = c.prepare("SELECT caminho, titulo, aberto_em FROM arquivos_recentes WHERE app = ?1 ORDER BY aberto_em DESC")?;
-    let linhas = q.query_map([APP], |r| Ok(Recente { caminho: r.get(0)?, titulo: r.get(1)?, aberto_em: r.get(2)? }))?;
+    let linhas = q.query_map([app], |r| Ok(Recente { caminho: r.get(0)?, titulo: r.get(1)?, aberto_em: r.get(2)? }))?;
     linhas.collect()
 }
 
@@ -93,8 +102,9 @@ pub fn esquecer(c: &Connection, caminho: &str) -> rusqlite::Result<()> {
 
 // ---------- rascunhos (documento novo ainda sem arquivo) ----------
 
-fn pasta_rascunhos(home: &Path) -> PathBuf {
-    home.join("rascunhos")
+/// Pasta dos rascunhos de cada app: "rascunhos" (Word) ou "rascunhos-planilhas" (Excel).
+fn pasta_rascunhos(home: &Path, sub: &str) -> PathBuf {
+    home.join(sub)
 }
 
 fn id_valido(id: &str) -> Result<&str, String> {
@@ -104,27 +114,27 @@ fn id_valido(id: &str) -> Result<&str, String> {
 }
 
 /// Guarda o rascunho (JSON da interface, com o título em `titulo`).
-pub fn guardar_rascunho(home: &Path, id: &str, json: &str) -> Result<(), String> {
+pub fn guardar_rascunho(home: &Path, sub: &str, id: &str, json: &str) -> Result<(), String> {
     let id = id_valido(id)?;
     serde_json::from_str::<serde_json::Value>(json).map_err(|_| "rascunho corrompido".to_string())?;
-    let pasta = pasta_rascunhos(home);
+    let pasta = pasta_rascunhos(home, sub);
     std::fs::create_dir_all(&pasta).map_err(|e| e.to_string())?;
     gravar(&pasta.join(format!("{id}.json")), json.as_bytes(), false).map(|_| ())
 }
 
-pub fn ler_rascunho(home: &Path, id: &str) -> Result<String, String> {
+pub fn ler_rascunho(home: &Path, sub: &str, id: &str) -> Result<String, String> {
     let id = id_valido(id)?;
-    std::fs::read_to_string(pasta_rascunhos(home).join(format!("{id}.json"))).map_err(|_| "esse rascunho não existe mais".into())
+    std::fs::read_to_string(pasta_rascunhos(home, sub).join(format!("{id}.json"))).map_err(|_| "esse rascunho não existe mais".into())
 }
 
-pub fn apagar_rascunho(home: &Path, id: &str) -> Result<(), String> {
+pub fn apagar_rascunho(home: &Path, sub: &str, id: &str) -> Result<(), String> {
     let id = id_valido(id)?;
-    let _ = std::fs::remove_file(pasta_rascunhos(home).join(format!("{id}.json")));
+    let _ = std::fs::remove_file(pasta_rascunhos(home, sub).join(format!("{id}.json")));
     Ok(())
 }
 
-pub fn rascunhos(home: &Path) -> Vec<Rascunho> {
-    let mut v: Vec<Rascunho> = std::fs::read_dir(pasta_rascunhos(home))
+pub fn rascunhos(home: &Path, sub: &str) -> Vec<Rascunho> {
+    let mut v: Vec<Rascunho> = std::fs::read_dir(pasta_rascunhos(home, sub))
         .map(|it| {
             it.flatten()
                 .filter_map(|e| {
@@ -208,12 +218,12 @@ mod tests {
     #[test]
     fn rascunhos_guardam_listam_e_apagam() {
         let home = tempfile::tempdir().unwrap();
-        guardar_rascunho(home.path(), "r-1", r#"{"titulo":"Carta","doc":{}}"#).unwrap();
-        assert_eq!(rascunhos(home.path()).iter().map(|r| r.titulo.as_str()).collect::<Vec<_>>(), ["Carta"]);
-        assert!(ler_rascunho(home.path(), "r-1").unwrap().contains("Carta"));
-        assert!(guardar_rascunho(home.path(), "../fora", "{}").is_err());
-        assert!(guardar_rascunho(home.path(), "r-2", "não é json").is_err());
-        apagar_rascunho(home.path(), "r-1").unwrap();
-        assert!(rascunhos(home.path()).is_empty());
+        guardar_rascunho(home.path(), "rascunhos", "r-1", r#"{"titulo":"Carta","doc":{}}"#).unwrap();
+        assert_eq!(rascunhos(home.path(), "rascunhos").iter().map(|r| r.titulo.as_str()).collect::<Vec<_>>(), ["Carta"]);
+        assert!(ler_rascunho(home.path(), "rascunhos", "r-1").unwrap().contains("Carta"));
+        assert!(guardar_rascunho(home.path(), "rascunhos", "../fora", "{}").is_err());
+        assert!(guardar_rascunho(home.path(), "rascunhos", "r-2", "não é json").is_err());
+        apagar_rascunho(home.path(), "rascunhos", "r-1").unwrap();
+        assert!(rascunhos(home.path(), "rascunhos").is_empty());
     }
 }

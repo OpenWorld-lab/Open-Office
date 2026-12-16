@@ -1,0 +1,76 @@
+.excel { --verde: #1e8a52; display: flex; flex-direction: column; height: 100vh; background: var(--bg); color: var(--text); font: var(--text-body) var(--font); }
+.inicio-excel { width: min(820px, calc(100% - 48px)); margin: 0 auto; padding: 36px 0; overflow-y: auto; }
+.marca-excel { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
+.marca-excel svg, .excel .lista-docs svg { color: var(--verde); }
+.marca-excel h1 { margin: 0; font: 600 22px var(--font-bold); }
+.excel .cartao-novo:hover .folhinha { border-color: var(--verde); color: var(--verde); }
+.inicio-excel .micro-label { margin: 18px 0 8px; }
+.inicio-excel .dica { color: var(--text3); font-size: var(--text-muted); }
+.excel .mini { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: var(--radius-small); background: transparent; color: var(--text3); cursor: pointer; font: inherit; }
+.excel .mini:hover { background: var(--surface-hover); color: var(--text); }
+.topo-excel { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: var(--bg); border-bottom: 1px solid var(--border); }
+.excel .ferramentas .formato { width: 128px; }
+.excel .ferramentas .grafico-tipo { width: 100px; }
+.excel .ferr.cor .balde { font-weight: 400; }
+
+/* Barra de fórmula */
+.barra-formula { display: flex; align-items: center; gap: 0; height: 32px; background: var(--bg); border-bottom: 1px solid var(--border); }
+.barra-formula .nome-celula { width: 96px; height: 100%; padding: 0 10px; border: 0; border-right: 1px solid var(--border); background: transparent; color: var(--text); font: 600 13px var(--font-mono, monospace); outline: none; }
+.barra-formula .nome-celula:focus, .barra-formula .conteudo:focus { background: var(--surface); box-shadow: inset 0 -2px 0 var(--verde); }
+.barra-formula .fx { padding: 0 10px; color: var(--text3); font: italic 600 14px Georgia, serif; }
+.barra-formula .conteudo { flex: 1; height: 100%; padding: 0 8px; border: 0; background: transparent; color: var(--text); font: 14px var(--font-mono, monospace); outline: none; }
+.faixa-excel { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 16px; background: var(--warning-subtle, #fff6db); color: var(--text); font-size: var(--text-muted); border-bottom: 1px solid var(--border); }
+
+/* Grade: a folha é sempre clara, como papel quadriculado */
+.grade-excel { position: relative; flex: 1; overflow: auto; background: #fff; color: #1b1b1b; outline: none; font: 14px var(--font); }
+.area-total { position: relative; }
+.cab-colunas { position: absolute; left: 0; right: 0; height: var(--cab-c); z-index: 3; }
+.cab-col, .cab-lin, .canto { position: absolute; display: grid; place-items: center; background: #f3f4f2; color: #5b5f5a; font: 500 12px var(--font); user-select: none; box-shadow: inset -1px -1px 0 #d6d8d4; }
+.cab-col { top: 0; height: var(--cab-c); }
+.cab-col.sel, .cab-lin.sel { background: #dcefe3; color: #12643a; box-shadow: inset -1px -1px 0 #d6d8d4, inset 0 -2px 0 var(--verde); }
+.cab-lin.sel { box-shadow: inset -1px -1px 0 #d6d8d4, inset -2px 0 0 var(--verde); }
+.alca-col { position: absolute; right: -3px; top: 0; width: 6px; height: 100%; cursor: col-resize; z-index: 1; }
+.cab-linhas { position: absolute; top: 0; bottom: 0; width: var(--cab-l); z-index: 3; }
+.cab-lin { left: 0; width: var(--cab-l); height: 24px; }
+.canto { width: var(--cab-l); height: var(--cab-c); z-index: 4; cursor: pointer; }
+.celulas { position: absolute; right: 0; bottom: 0; cursor: cell; }
+.cel { position: absolute; height: 24px; display: flex; align-items: center; padding: 0 5px; box-shadow: inset -1px -1px 0 #e3e5e1; overflow: hidden; white-space: nowrap; user-select: none; }
+.cel span { overflow: hidden; text-overflow: clip; }
+.cel.erro { color: #b42318; }
+.selecao { position: absolute; pointer-events: none; background: rgba(30, 138, 82, 0.1); outline: 1px solid var(--verde); z-index: 1; }
+.ativa { position: absolute; height: 24px; pointer-events: none; outline: 2px solid var(--verde); outline-offset: -1px; z-index: 2; }
+.marca-recorte { position: absolute; pointer-events: none; outline: 2px dashed var(--verde); outline-offset: -1px; z-index: 2; }
+.editor-cel { position: absolute; z-index: 5; height: auto; min-height: 24px; max-width: 600px; padding: 2px 5px; border: 0; outline: 2px solid var(--verde); outline-offset: -1px; background: #fff; color: #1b1b1b; font: inherit; line-height: 20px; resize: none; field-sizing: content; white-space: pre; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); }
+.menu-excel { position: fixed; z-index: 20; display: grid; min-width: 210px; padding: 4px; }
+.menu-excel button { padding: 8px 10px; border: 0; border-radius: var(--radius-small); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.menu-excel button:hover { background: var(--surface-hover); }
+.menu-excel .perigo { color: var(--danger, #b42318); }
+
+/* Gráficos */
+.grafico { position: absolute; z-index: 4; display: flex; flex-direction: column; background: #fff; border: 1px solid #cfd3cd; border-radius: 6px; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.12); cursor: default; }
+.topo-grafico { display: flex; align-items: center; gap: 4px; padding: 4px 6px; border-bottom: 1px solid #eceeea; cursor: move; opacity: 0.35; transition: opacity 0.15s; }
+.grafico:hover .topo-grafico, .grafico:focus-within .topo-grafico { opacity: 1; }
+.topo-grafico input { flex: 1; min-width: 0; height: 24px; padding: 0 6px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: #1b1b1b; font: 13px var(--font); }
+.topo-grafico input:focus { border-color: var(--verde); outline: none; }
+.topo-grafico select { height: 24px; border: 1px solid #d6d8d4; border-radius: 4px; background: #fff; color: #1b1b1b; font: 12px var(--font); }
+.topo-grafico button { width: 24px; height: 24px; border: 0; border-radius: 4px; background: transparent; color: #5b5f5a; cursor: pointer; }
+.topo-grafico button:hover { background: #fde8e6; color: #b42318; }
+.titulo-grafico { padding: 2px 8px 0; color: #1b1b1b; font: 600 14px var(--font-bold); text-align: center; min-height: 6px; }
+.grafico canvas { margin: 0 auto; }
+.alca-grafico { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 50%, #b9bdb6 50%); border-bottom-right-radius: 6px; }
+
+/* Rodapé com abas */
+.rodape-excel { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 12px 0 0; background: var(--bg2); border-top: 1px solid var(--border); font-size: var(--text-muted); }
+.abas { display: flex; align-items: stretch; height: 100%; overflow-x: auto; }
+.aba { display: flex; align-items: center; gap: 6px; padding: 0 14px; border: 0; border-right: 1px solid var(--border); background: transparent; color: var(--text2); font: inherit; cursor: pointer; white-space: nowrap; }
+.aba:hover { background: var(--surface-hover); }
+.aba.ativa { background: var(--bg); color: var(--verde); font-weight: 600; box-shadow: inset 0 2px 0 var(--verde); }
+.aba .x { color: var(--text3); font-size: 11px; }
+.aba .x:hover { color: var(--danger, #b42318); }
+.abas .mini { align-self: center; margin-left: 4px; }
+.nome-aba { width: 120px; height: 26px; align-self: center; margin: 0 4px; }
+.rodape-excel .espaco { flex: 1; }
+.status-excel { color: var(--text3); }
+.status-excel.erro { color: var(--danger, #b42318); font-weight: 600; }
+.rodape-excel .pos { min-width: 48px; color: var(--text3); font-family: var(--font-mono, monospace); text-align: right; }
+.aviso-excel { position: fixed; left: 50%; bottom: 48px; transform: translateX(-50%); z-index: 30; max-width: 560px; padding: 10px 16px; border-radius: var(--radius-button); background: #1b1b1b; color: #fff; font-size: var(--text-muted); box-shadow: var(--shadow-card); }

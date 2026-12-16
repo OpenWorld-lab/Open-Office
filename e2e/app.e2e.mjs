@@ -204,7 +204,49 @@ try {
   ok("exporta PDF de verdade com as fontes", bytesPdf.subarray(0, 4).toString() === "%PDF" && bytesPdf.length > 5000 && bytesPdf.includes("Roboto"));
   await launcher.evaluate(() => window.dispatchEvent(new Event("focus")));
   await esperar(800);
-  ok("recentes do launcher mostram o documento", (await launcher.locator(".recentes").innerText().catch(() => "")).includes("anotações"));} catch (e) {
+  ok("recentes do launcher mostram o documento", (await launcher.locator(".recentes").innerText().catch(() => "")).includes("anotações"));
+
+  // 6. Open Excel: abrir .csv, fórmula em português, salvar sozinho, gráfico e .xlsx
+  const csv = join(home, "vendas.csv");
+  writeFileSync(csv, "\uFEFFNome;Jan;Fev\r\nAna;10;20,5\r\nBia;7;3\r\n");
+  await launcher.evaluate((c) => window.__TAURI_INTERNALS__.invoke("abrir_app", { id: "open-excel", itemId: null, tipo: null, caminho: c }), csv);
+  const excel = await janela((u) => u.includes("app=open-excel"));
+  await excel.waitForSelector(".cel[data-ref='A2']", { timeout: 15000 });
+  const cel = (r) => excel.locator(`.cel[data-ref='${r}']`).innerText().catch(() => "");
+  ok("Excel abre .csv brasileiro", (await cel("A2")) === "Ana" && (await cel("C2")) === "20,5");
+  const irPara = async (r) => { await excel.fill(".nome-celula", r); await excel.press(".nome-celula", "Enter"); await excel.focus(".grade-excel"); };
+  await irPara("D2");
+  await excel.keyboard.type("=SOMA(B2:C2)");
+  await excel.keyboard.press("Enter");
+  await excel.keyboard.type("=B3/0");
+  await excel.keyboard.press("Enter");
+  await esperar(300);
+  ok("fórmula em português calcula", (await cel("D2")) === "30,5");
+  ok("erro aparece em português", (await cel("D3")) === "#DIV/0!");
+  await irPara("D2");
+  await excel.waitForFunction(() => document.querySelector(".barra-formula .conteudo")?.value === "=SOMA(B2:C2)", null, { timeout: 3000 }).catch(() => {});
+  ok("barra mostra a fórmula", (await excel.inputValue(".barra-formula .conteudo")) === "=SOMA(B2:C2)");
+  await esperar(2000);
+  ok("salvou sozinho no .csv", readFileSync(csv, "utf8").includes("Ana;10;20,5;30,5"));
+  await irPara("B2");
+  await excel.keyboard.press("Control+z");
+  await esperar(300);
+  ok("desfazer volta a célula", (await cel("D3")) === "");
+  await irPara("A1");
+  for (let i = 0; i < 2; i++) await excel.keyboard.press("Shift+ArrowDown");
+  for (let i = 0; i < 2; i++) await excel.keyboard.press("Shift+ArrowRight");
+  await excel.selectOption("select[aria-label='Inserir gráfico']", "colunas");
+  await excel.waitForSelector(".grafico canvas", { timeout: 5000 }).catch(() => {});
+  ok("cria gráfico de colunas", (await excel.locator(".grafico canvas").count()) === 1);
+  const xlsx = join(home, "vendas.xlsx");
+  await excel.evaluate((c) => window.__TAURI_INTERNALS__.invoke("excel_salvar_como", { caminho: c, aba: 0 }), xlsx);
+  const zx = await JSZip.loadAsync(readFileSync(xlsx));
+  const folha = await zx.file("xl/worksheets/sheet1.xml").async("string");
+  ok("salva .xlsx com fórmula e gráfico de verdade", folha.includes("<f>SUM(B2:C2)</f>") && Object.keys(zx.files).some((n) => n.startsWith("xl/charts/chart")) && !!zx.file("openoffice/planilha.json"));
+  await launcher.evaluate((c) => window.__TAURI_INTERNALS__.invoke("abrir_app", { id: "open-excel", itemId: null, tipo: null, caminho: c }), xlsx);
+  await esperar(1500);
+  ok("reabre o .xlsx igual", (await cel("D2")) === "30,5" && (await excel.locator(".grafico").count()) === 1);
+} catch (e) {
   ok(`sem erro inesperado (${e.message})`, false);
 } finally {
   await browser?.close().catch(() => {});

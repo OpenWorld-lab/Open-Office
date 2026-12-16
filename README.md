@@ -10,12 +10,15 @@ Notas, tarefas, agenda, textos e, aos poucos, textos, planilhas, apresentações
 - **Open Tasks:** listas, "Hoje", prazos, lembretes, repetição, subtarefas e quadro Kanban.
 - **Open Calendar:** Mês, Semana e Dia, eventos que repetem, lembretes, tarefas com prazo no calendário, importar e exportar `.ics` e assinar calendários por link.
 - **Open Word:** textos em folha A4 com quebra de página, tabelas, imagens e listas; abre e salva `.docx` e `.md` e exporta PDF.
+- **Open Excel:** planilhas com fórmulas em português (`=SOMA(A1:A10)`), formatação, várias abas e gráficos; abre e salva `.xlsx` e `.csv`.
 - **Launcher:** busca em tudo com `Ctrl+K`, recentes, tema claro e escuro, backup diário e restauração.
 
 ![Open Notes](docs/imagens/notes.png)
 ![Open Tasks](docs/imagens/tasks-quadro.png)
 ![Open Calendar](docs/imagens/calendar.png)
 ![Open Word](docs/imagens/word.png)
+
+![Open Excel](docs/imagens/excel.png)
 
 Em breve: Open Excel, Open Slides, Open Mail e Open Teams.
 

@@ -13,12 +13,17 @@ src-tauri/src/
   tasks.rs      open-tasks: listas, tarefas, Kanban, repetição, lembretes, .md
   calendar.rs   open-calendar: agendas, eventos, RRULE, lembretes, .ics, assinaturas
   word.rs       open-word: ler e gravar arquivos com segurança, rascunhos, recentes de arquivos
+  excel.rs      open-excel: a planilha aberta fica no núcleo; comandos excel_*
+  calc/         motor da planilha: endereco, formula (ler/escrever, pt <-> xlsx, ajustar refs),
+                funcoes (56 funções), pasta (células, estilos, cálculo, desfazer), arquivo (.xlsx/.csv)
   backup.rs     backup diário/manual e restauração
   atualizar.rs  updater (liga só quando src-tauri/updater.pub tem a chave)
 ui/src/
-  launcher/  notes/  tasks/  calendar/  word/  kit/ (tokens do Open-Build, tema, ícones)
+  launcher/  notes/  tasks/  calendar/  word/  excel/  kit/ (tokens do Open-Build, tema, ícones)
   word/converter.ts   documento <-> .docx (docx + mammoth), .md e PDF (pdfmake)
   word/pagina.ts      conta da folha A4: onde cada bloco cai
+  excel/Grade.tsx     grade virtual: só desenha as células à vista e pede ao núcleo a janela visível
+  excel/Graficos.tsx  gráficos flutuantes com Chart.js
 database/sqlite/  migrations numeradas (001, 002, 003…)
 e2e/              teste de ponta a ponta contra o app de verdade
 ```
