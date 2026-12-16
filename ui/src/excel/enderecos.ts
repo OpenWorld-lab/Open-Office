@@ -67,44 +67,45 @@ export function aceitaReferencia(texto: string, cursor: number): boolean {
   return /[=+\-*/^&;(<>:]$/.test(antes);
 }
 
-/** Posição vertical das linhas, pulando as escondidas pelo filtro. */
+/** Posição vertical das linhas: alturas diferentes e linhas escondidas pelo filtro (altura 0). */
 export class Linhas {
-  private ocultas: number[];
-  private conj: Set<number>;
-  constructor(ocultas: number[] = []) {
-    this.ocultas = [...ocultas].sort((a, b) => a - b);
-    this.conj = new Set(this.ocultas);
+  private alt: Map<number, number>;
+  private exc: number[];
+  private acum: number[];
+  constructor(ocultas: number[] = [], alturas: Iterable<[number, number]> = []) {
+    this.alt = new Map(alturas);
+    for (const l of ocultas) this.alt.set(l, 0);
+    this.exc = [...this.alt.keys()].sort((a, b) => a - b);
+    this.acum = [0];
+    for (const l of this.exc) this.acum.push(this.acum[this.acum.length - 1] + this.alt.get(l)! - ALTURA);
   }
   oculta(l: number): boolean {
-    return this.conj.has(l);
+    return this.alt.get(l) === 0;
   }
-  /** Quantas linhas escondidas vêm antes de l. */
+  altura(l: number): number {
+    return this.alt.get(l) ?? ALTURA;
+  }
+  /** Quantas linhas diferentes da padrão vêm antes de l. */
   private antes(l: number): number {
-    let a = 0, b = this.ocultas.length;
-    while (a < b) { const m = (a + b) >> 1; if (this.ocultas[m] < l) a = m + 1; else b = m; }
+    let a = 0, b = this.exc.length;
+    while (a < b) { const m = (a + b) >> 1; if (this.exc[m] < l) a = m + 1; else b = m; }
     return a;
   }
   /** y do começo da linha l. */
   y(l: number): number {
-    return (l - this.antes(l)) * ALTURA;
+    return l * ALTURA + this.acum[this.antes(l)];
   }
   /** Linha (à vista) que está em y. */
   em(y: number): number {
-    const k = Math.max(0, Math.floor(y / ALTURA));
-    let l = k;
-    for (;;) {
-      const falta = k - (l - this.antes(l));
-      if (falta > 0) l += falta;
-      else if (this.conj.has(l)) l++;
-      else break;
-    }
-    return Math.min(MAX_LINHAS - 1, l);
+    let a = 0, b = MAX_LINHAS - 1;
+    while (a < b) { const m = (a + b + 1) >> 1; if (this.y(m) <= y) a = m; else b = m - 1; }
+    return a;
   }
   /** A linha à vista mais perto de l, andando no sentido de passo (+1 ou −1). */
   visivel(l: number, passo: 1 | -1): number {
     let x = l;
-    while (this.conj.has(x) && x + passo >= 0 && x + passo < MAX_LINHAS) x += passo;
-    if (this.conj.has(x)) { x = l; while (this.conj.has(x) && x - passo >= 0) x -= passo; }
+    while (this.oculta(x) && x + passo >= 0 && x + passo < MAX_LINHAS) x += passo;
+    if (this.oculta(x)) { x = l; while (this.oculta(x) && x - passo >= 0) x -= passo; }
     return x;
   }
 }

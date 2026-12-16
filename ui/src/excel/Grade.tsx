@@ -53,14 +53,17 @@ export default function Grade(props: {
   let rolagem!: HTMLDivElement;
   let campo: HTMLTextAreaElement | undefined;
   const [vista, setVista] = createSignal({ x: 0, y: 0, w: 1200, h: 800 });
-  const [janela, setJanela] = createSignal<Janela>({ celulas: [], larguras: [], linhas: 0, colunas: 0, congelar: [0, 0], filtro: null, ocultas: [] });
+  const [janela, setJanela] = createSignal<Janela>({ celulas: [], larguras: [], linhas: 0, colunas: 0, congelar: [0, 0], filtro: null, ocultas: [], alturas: [], mescladas: [] });
   const [arrastando, setArrastando] = createSignal(false);
   const [redim, setRedim] = createSignal<{ c: number; x0: number; w0: number; w: number } | null>(null);
   const [menu, setMenu] = createSignal<{ x: number; y: number; coluna: boolean; i: number } | null>(null);
   const [recorte, setRecorte] = createSignal<[number, [number, number, number, number]] | null>(null);
 
   const cols = createMemo(() => new Colunas(janela().larguras));
-  const lin = createMemo(() => new Linhas(janela().ocultas));
+  const [redimL, setRedimL] = createSignal<{ l: number; y0: number; h0: number; h: number } | null>(null);
+  const lin = createMemo(() => new Linhas(janela().ocultas, redimL() ? [...janela().alturas, [redimL()!.l, redimL()!.h] as [number, number]] : janela().alturas));
+  /** Bloco mesclado que contém a célula. */
+  const blocoDe = (l: number, c: number) => janela().mescladas.find(([l1, c1, l2, c2]) => l >= l1 && l <= l2 && c >= c1 && c <= c2);
   const [filtroAberto, setFiltroAberto] = createSignal<{ c: number; x: number; y: number } | null>(null);
   createEffect(() => props.aoFiltro?.(!!janela().filtro));
   const totalLinhas = () => Math.min(MAX_LINHAS, Math.max(janela().linhas + 60, lin().em(vista().y + vista().h) + 40));
@@ -85,6 +88,9 @@ export default function Grade(props: {
       fc ? excelApi.janela(props.aba, [v.l1, 0, v.l2, fc - 1]).catch(() => null) : null,
     ]);
     for (const x of extras) if (x) j.celulas.push(...x.celulas);
+    // bloco mesclado que começa fora da área buscada: busca a primeira célula dele
+    const fora = j.mescladas.filter(([l1, c1, l2, c2]) => l2 >= v.l1 && l1 <= v.l2 && c2 >= v.c1 && c1 <= v.c2 && (l1 < v.l1 || c1 < Math.max(0, v.c1 - 4)));
+    for (const [l1, c1] of fora) { const x = await excelApi.janela(props.aba, [l1, c1, l1, c1]).catch(() => null); if (x) j.celulas.push(...x.celulas); }
     if (n === pedido) setJanela(j);
   };
   createEffect(on(() => [props.aba, props.versao, visiveis().l1, visiveis().l2, visiveis().c1, visiveis().c2], buscar));
@@ -136,13 +142,16 @@ export default function Grade(props: {
     const p = celulaEm(ev);
     if (props.edicao && inserirReferencia(nome(p[0], p[1]))) { ev.preventDefault(); return; }
     if (props.edicao) props.confirmar(props.edicao.texto, 0, 0);
-    props.setSel(ev.shiftKey ? { a: props.sel.a, b: p } : { a: p, b: p });
+    const bl = blocoDe(p[0], p[1]);
+    props.setSel(ev.shiftKey ? { a: props.sel.a, b: p } : bl ? { a: [bl[0], bl[1]], b: [bl[2], bl[3]] } : { a: p, b: p });
     setArrastando(true);
     rolagem.focus();
   };
   const aoMover = (ev: MouseEvent) => {
     const r = redim();
     if (r) { setRedim({ ...r, w: Math.max(24, r.w0 + ev.clientX - r.x0) }); return; }
+    const rl = redimL();
+    if (rl) { setRedimL({ ...rl, h: Math.max(12, rl.h0 + ev.clientY - rl.y0) }); return; }
     if (arrastando()) props.setSel({ a: props.sel.a, b: celulaEm(ev) });
   };
   const aoSoltar = async () => {
@@ -152,6 +161,12 @@ export default function Grade(props: {
       setRedim(null);
       await excelApi.largura(props.aba, r.c, r.w);
       props.mudou();
+    }
+    const rl = redimL();
+    if (rl) {
+      await excelApi.altura(props.aba, rl.l, rl.h);
+      props.mudou();
+      setRedimL(null);
     }
   };
   onMount(() => {
@@ -275,12 +290,14 @@ export default function Grade(props: {
     } catch (e) { props.avisar(String(e)); }
   };
 
-  function Cel(p: { l: number; c: number; fixa?: boolean }) {
+  function Cel(p: { l: number; c: number; fixa?: boolean; bloco?: [number, number, number, number] }) {
     const v = () => mapa().get(`${p.l},${p.c}`);
+    const larg = () => (p.bloco ? xDe(p.bloco[3]) + largura(p.bloco[3]) - xDe(p.c) : largura(p.c));
+    const alt = () => (p.bloco ? lin().y(p.bloco[2] + 1) - lin().y(p.l) : lin().altura(p.l));
     return (
       <div class="cel" data-ref={p.fixa ? undefined : nome(p.l, p.c)} classList={{ erro: v()?.tipo === "erro" }}
-        style={{ left: `${xDe(p.c)}px`, top: `${lin().y(p.l)}px`, width: `${largura(p.c)}px`, ...css(props.estilos[v()?.estilo ?? 0], v()?.tipo ?? "texto"), ...(v()?.fundo ? { background: v()!.fundo! } : {}), ...(v()?.cor ? { color: v()!.cor! } : {}) }}>
-        <span>{caber(v()?.texto ?? "", v()?.tipo ?? "texto", largura(p.c), !!props.estilos[v()?.estilo ?? 0]?.negrito)}</span>
+        style={{ left: `${xDe(p.c)}px`, top: `${lin().y(p.l)}px`, width: `${larg()}px`, height: `${alt()}px`, ...(p.bloco ? { "z-index": "1", background: "#fff", "justify-content": "center" } : {}), ...css(props.estilos[v()?.estilo ?? 0], v()?.tipo ?? "texto"), ...(v()?.fundo ? { background: v()!.fundo! } : {}), ...(v()?.cor ? { color: v()!.cor! } : {}) }}>
+        <span>{caber(v()?.texto ?? "", v()?.tipo ?? "texto", larg(), !!props.estilos[v()?.estilo ?? 0]?.negrito)}</span>
       </div>
     );
   }
@@ -324,10 +341,11 @@ export default function Grade(props: {
         <div class="cab-linhas" style={{ left: `${vista().x}px` }}>
           <For each={linhas()}>
             {(l) => (
-              <div class="cab-lin" classList={{ sel: linhaSel(l) }} style={{ top: `${lin().y(l) + CABECALHO_COLUNA}px` }}
+              <div class="cab-lin" classList={{ sel: linhaSel(l) }} style={{ top: `${lin().y(l) + CABECALHO_COLUNA}px`, height: `${lin().altura(l)}px` }}
                 onMouseDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); props.setSel(e.shiftKey ? { a: props.sel.a, b: [l, MAX_COLUNAS - 1] } : { a: [l, 0], b: [l, MAX_COLUNAS - 1] }); rolagem.focus(); }}
                 onContextMenu={(e) => { e.preventDefault(); if (!linhaSel(l)) props.setSel({ a: [l, 0], b: [l, MAX_COLUNAS - 1] }); setMenu({ x: e.clientX, y: e.clientY, coluna: false, i: l }); }}>
                 {l + 1}
+                <span class="alca-lin" onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); setRedimL({ l, y0: e.clientY, h0: lin().altura(l), h: lin().altura(l) }); }} />
               </div>
             )}
           </For>
@@ -341,9 +359,7 @@ export default function Grade(props: {
           <For each={linhas()}>
             {(l) => (
               <For each={colunasVis()}>
-                {(c) => {
-                  return <Cel l={l} c={c} />;
-                }}
+                {(c) => <Show when={!blocoDe(l, c)}><Cel l={l} c={c} /></Show>}
               </For>
             )}
           </For>
@@ -351,7 +367,10 @@ export default function Grade(props: {
             {(() => { const [l1, c1, l2, c2] = recorte()![1]; return <div class="marca-recorte" style={{ left: `${xDe(c1)}px`, top: `${lin().y(l1)}px`, width: `${xDe(c2) + largura(c2) - xDe(c1)}px`, height: `${lin().y(l2 + 1) - lin().y(l1)}px` }} />; })()}
           </Show>
           <div class="selecao" style={{ left: `${caixaSel().left}px`, top: `${caixaSel().top}px`, width: `${caixaSel().width}px`, height: `${caixaSel().height}px` }} />
-          <div class="ativa" style={{ left: `${xDe(props.sel.b[1])}px`, top: `${lin().y(props.sel.b[0])}px`, width: `${largura(props.sel.b[1])}px` }} />
+          {(() => {
+            const b = () => blocoDe(props.sel.b[0], props.sel.b[1]) ?? [props.sel.b[0], props.sel.b[1], props.sel.b[0], props.sel.b[1]];
+            return <div class="ativa" style={{ left: `${xDe(b()[1])}px`, top: `${lin().y(b()[0])}px`, width: `${xDe(b()[3]) + largura(b()[3]) - xDe(b()[1])}px`, height: `${lin().y(b()[2] + 1) - lin().y(b()[0])}px` }} />;
+          })()}
           <Show when={props.edicao && !props.edicao.naBarra}>
             <textarea ref={campo} class="editor-cel" spellcheck={false} value={props.edicao!.texto}
               style={{ left: `${xDe(props.sel.b[1])}px`, top: `${lin().y(props.sel.b[0])}px`, "min-width": `${largura(props.sel.b[1])}px`, ...css(props.estilos[mapa().get(`${props.sel.b[0]},${props.sel.b[1]}`)?.estilo ?? 0], "texto") }}
@@ -365,6 +384,9 @@ export default function Grade(props: {
                 else if (e.key === "Escape") { e.preventDefault(); props.setEdicao(null); }
               }} />
           </Show>
+          <For each={janela().mescladas.filter(([l1, c1, l2, c2]) => l2 >= visiveis().l1 && l1 <= visiveis().l2 && c2 >= visiveis().c1 && c1 <= visiveis().c2)}>
+            {(b) => <Cel l={b[0]} c={b[1]} bloco={b} />}
+          </For>
           <Botoes />
           <Graficos aba={props.aba} versao={props.versao} mudou={props.mudou} avisar={props.avisar} />
           <Show when={fixas() > 0}>

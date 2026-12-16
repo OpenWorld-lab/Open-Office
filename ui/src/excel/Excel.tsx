@@ -141,6 +141,11 @@ export default function Excel(props: { caminho: string | null }) {
     mudou();
     avisar(`Classificado ${crescente ? "de A a Z" : "de Z a A"} pela coluna ${nome(0, sel().b[1]).replace(/\d+$/, "")}${cab ? "; a primeira linha ficou parada (cabeçalho)" : ""}.`);
   });
+  const mesclar = () => tentar(async () => {
+    const [mesclou, apagou] = await excelApi.mesclar(aba(), selArea());
+    mudou();
+    avisar(mesclou ? (apagou ? "Células mescladas. Ficou só o conteúdo da primeira; Ctrl+Z desfaz." : "Células mescladas.") : "Células separadas.");
+  });
   const [temFiltro, setTemFiltro] = createSignal(false);
   const filtro = () => tentar(async () => {
     if (temFiltro()) { await excelApi.filtrar(aba(), null); mudou(); avisar("Filtro tirado: todas as linhas voltaram."); return; }
@@ -264,6 +269,7 @@ export default function Excel(props: { caminho: string | null }) {
           <span class="sep" />
           <B t="A↓Z" titulo="Classificar de A a Z pela coluna da célula ativa" fazer={() => classificar(true)} />
           <B t="Z↓A" titulo="Classificar de Z a A pela coluna da célula ativa" fazer={() => classificar(false)} />
+          <B t="⊞" titulo="Mesclar células (ou separar as mescladas)" fazer={mesclar} />
           <B t="▽" titulo={temFiltro() ? "Tirar o filtro" : "Filtro (a primeira linha do bloco são os títulos)"} ligado={temFiltro()} fazer={filtro} />
           <B t="◐" titulo="Realçar células (formatação condicional)" ligado={painelRegras()} fazer={() => setPainelRegras(!painelRegras())} />
           <select class="campo" aria-label="Congelar painéis" value="" onChange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ""; if (v) congelar(v); }}>

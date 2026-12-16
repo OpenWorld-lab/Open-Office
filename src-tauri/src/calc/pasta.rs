@@ -165,6 +165,12 @@ pub struct Aba {
     pub congelar: (u32, u32),
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filtro: Option<Filtro>,
+    /// Alturas de linha diferentes da padrão (px).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub alturas: BTreeMap<u32, f64>,
+    /// Blocos de células mescladas (o conteúdo fica na primeira).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mescladas: Vec<(u32, u32, u32, u32)>,
 }
 
 /// Filtro sobre um bloco: a primeira linha é o cabeçalho; cada coluna filtrada guarda os textos que continuam à vista.
@@ -177,7 +183,7 @@ pub struct Filtro {
 
 impl Aba {
     pub fn nova(nome: &str) -> Aba {
-        Aba { nome: nome.into(), celulas: BTreeMap::new(), larguras: BTreeMap::new(), graficos: vec![], regras: vec![], congelar: (0, 0), filtro: None }
+        Aba { nome: nome.into(), celulas: BTreeMap::new(), larguras: BTreeMap::new(), graficos: vec![], regras: vec![], congelar: (0, 0), filtro: None, alturas: BTreeMap::new(), mescladas: vec![] }
     }
     /// Última linha e coluna com algo (para colunas inteiras e para o tamanho da grade).
     pub fn extensao(&self) -> (u32, u32) {
@@ -236,6 +242,8 @@ pub struct Janela {
     pub filtro: Option<Filtro>,
     /// Linhas escondidas pelo filtro, em ordem.
     pub ocultas: Vec<u32>,
+    pub alturas: Vec<(u32, f64)>,
+    pub mescladas: Vec<(u32, u32, u32, u32)>,
 }
 
 // ---------- números na tela ----------
@@ -712,6 +720,35 @@ impl Pasta {
         Ok(())
     }
 
+    pub fn altura(&mut self, a: usize, l: u32, px: f64) -> Result<(), String> {
+        self.aba(a)?;
+        self.guardar();
+        let px = px.clamp(12.0, 600.0);
+        if (px - ALTURA_LINHA).abs() < 0.5 { self.dados.abas[a].alturas.remove(&l); } else { self.dados.abas[a].alturas.insert(l, px); }
+        Ok(())
+    }
+
+    /// Mescla o bloco (fica só o conteúdo da primeira célula) ou, se ele já toca blocos mesclados, desfaz esses blocos.
+    /// Devolve se mesclou e se apagou conteúdo de outras células.
+    pub fn mesclar(&mut self, a: usize, area: (u32, u32, u32, u32)) -> Result<(bool, bool), String> {
+        self.aba(a)?;
+        let (l1, c1, l2, c2) = area;
+        let toca = |m: &(u32, u32, u32, u32)| m.0 <= l2 && m.2 >= l1 && m.1 <= c2 && m.3 >= c1;
+        if self.dados.abas[a].mescladas.iter().any(toca) {
+            self.guardar();
+            self.dados.abas[a].mescladas.retain(|m| !toca(m));
+            return Ok((false, false));
+        }
+        if l1 == l2 && c1 == c2 { return Err("Selecione mais de uma célula para mesclar.".into()) }
+        self.guardar();
+        let outras: Vec<(u32, u32)> = self.chaves_em(a, area).into_iter().filter(|&k| k != (l1, c1)).collect();
+        let apagou = outras.iter().any(|k| self.dados.abas[a].celulas.get(k).is_some_and(|c| !matches!(&c.entrada, Entrada::Texto(t) if t.is_empty())));
+        for k in outras { self.dados.abas[a].celulas.remove(&k); }
+        self.dados.abas[a].mescladas.push(area);
+        self.recalcular();
+        Ok((true, apagou))
+    }
+
     pub fn largura(&mut self, a: usize, c: u32, px: f64) -> Result<(), String> {
         self.aba(a)?;
         self.guardar();
@@ -767,7 +804,7 @@ impl Pasta {
             })
             .collect();
         let (ul, uc) = aba.extensao();
-        Ok(Janela { celulas, larguras: aba.larguras.iter().map(|(c, w)| (*c, *w)).collect(), linhas: ul, colunas: uc, congelar: aba.congelar, filtro: aba.filtro.clone(), ocultas: self.ocultas(a) })
+        Ok(Janela { celulas, larguras: aba.larguras.iter().map(|(c, w)| (*c, *w)).collect(), linhas: ul, colunas: uc, congelar: aba.congelar, filtro: aba.filtro.clone(), ocultas: self.ocultas(a), alturas: aba.alturas.iter().map(|(l, h)| (*l, *h)).collect(), mescladas: aba.mescladas.clone() })
     }
 
     /// Bloco de dados em volta da célula (até achar linha e coluna vazias), como a seleção automática de toda planilha.
@@ -1008,6 +1045,19 @@ impl Pasta {
                     aba.larguras.insert(n, w);
                 }
             }
+        } else {
+            let antigas = std::mem::take(&mut aba.alturas);
+            for (l, h) in antigas {
+                if let Some(n) = nova_pos(l) {
+                    aba.alturas.insert(n, h);
+                }
+            }
+        }
+        // blocos mesclados andam junto (e somem se perderem uma ponta)
+        let antigas = std::mem::take(&mut aba.mescladas);
+        for (l1, c1, l2, c2) in antigas {
+            let m = if eixo == Eixo::Linha { nova_pos(l1).zip(nova_pos(l2)).map(|(x, y)| (x, c1, y, c2)) } else { nova_pos(c1).zip(nova_pos(c2)).map(|(x, y)| (l1, x, l2, y)) };
+            if let Some(m) = m { aba.mescladas.push(m); }
         }
         for (i, outra) in self.dados.abas.iter_mut().enumerate() {
             let nome_formula = outra.nome.clone();
@@ -1338,6 +1388,27 @@ mod tests {
         assert!(p.ocultas(0).is_empty());
         assert!(p.desfazer());
         assert_eq!(p.ocultas(0), vec![2, 3, 4]);
+    }
+
+    #[test]
+    fn mesclar_altura_e_linhas_inseridas() {
+        let mut p = com(&[("A1", "Título"), ("B1", "x"), ("A3", "y")]);
+        assert_eq!(p.mesclar(0, (0, 0, 0, 2)).unwrap(), (true, true));
+        assert_eq!(p.texto_em(0, 0, 1), "");
+        assert_eq!(p.texto_em(0, 0, 0), "Título");
+        assert!(p.mesclar(0, (0, 0, 0, 0)).is_err() == false); // tocar o bloco desfaz
+        assert!(p.dados.abas[0].mescladas.is_empty());
+        assert!(p.desfazer());
+        assert_eq!(p.dados.abas[0].mescladas, vec![(0, 0, 0, 2)]);
+        assert!(p.mesclar(0, (5, 5, 5, 5)).is_err());
+        p.altura(0, 2, 40.0).unwrap();
+        p.altura(0, 4, 24.0).unwrap();
+        assert_eq!(p.janela(0, (0, 0, 5, 3)).unwrap().alturas, vec![(2, 40.0)]);
+        p.mudar_linhas_colunas(0, Eixo::Linha, 0, 1).unwrap();
+        assert_eq!(p.dados.abas[0].mescladas, vec![(1, 0, 1, 2)]);
+        assert_eq!(p.dados.abas[0].alturas.keys().copied().collect::<Vec<_>>(), vec![3]);
+        p.mudar_linhas_colunas(0, Eixo::Linha, 1, -1).unwrap();
+        assert!(p.dados.abas[0].mescladas.is_empty());
     }
 
     #[test]

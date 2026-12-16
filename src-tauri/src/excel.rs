@@ -244,6 +244,16 @@ pub fn excel_filtrar_coluna(ex: tauri::State<Excel>, aba: usize, c: u32, valores
 }
 
 #[tauri::command]
+pub fn excel_altura(ex: tauri::State<Excel>, aba: usize, l: u32, px: f64) -> R<()> {
+    com(&ex, |a| a.pasta.altura(aba, l, px))
+}
+
+#[tauri::command]
+pub fn excel_mesclar(ex: tauri::State<Excel>, aba: usize, area: Area) -> R<(bool, bool)> {
+    com(&ex, |a| a.pasta.mesclar(aba, area))
+}
+
+#[tauri::command]
 pub fn excel_largura(ex: tauri::State<Excel>, aba: usize, c: u32, px: f64) -> R<()> {
     com(&ex, |a| a.pasta.largura(aba, c, px))
 }

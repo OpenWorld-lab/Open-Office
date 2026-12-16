@@ -25,4 +25,14 @@ describe("linhas escondidas pelo filtro", () => {
     expect(new Linhas().y(10)).toBe(10 * ALTURA);
     expect(new Linhas().em(10 * ALTURA + 5)).toBe(10);
   });
+  it("alturas diferentes mudam a posição", () => {
+    const x = new Linhas([3], [[1, 40], [5, 10]]);
+    expect(x.y(1)).toBe(ALTURA);
+    expect(x.y(2)).toBe(ALTURA + 40);
+    expect(x.y(4)).toBe(ALTURA * 2 + 40);
+    expect(x.y(6)).toBe(ALTURA * 3 + 40 + 10);
+    expect(x.altura(1)).toBe(40);
+    expect(x.em(ALTURA + 39)).toBe(1);
+    expect(x.em(ALTURA * 2 + 40)).toBe(4);
+  });
 });

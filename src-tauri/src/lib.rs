@@ -97,10 +97,17 @@ fn na_url(s: &str) -> String {
         .collect()
 }
 
+/// Nos testes automáticos as janelas abrem fora da tela, sem pegar o foco nem aparecer na barra de tarefas.
+fn escondido() -> bool {
+    std::env::var_os("OPEN_OFFICE_FORA_DA_TELA").is_some()
+}
+
 fn mostrar(janela: &tauri::WebviewWindow) {
     let _ = janela.unminimize();
     let _ = janela.show();
-    let _ = janela.set_focus();
+    if !escondido() {
+        let _ = janela.set_focus();
+    }
 }
 
 /// Abre a janela do app (ou traz para a frente) e, se vier um item, abre nele.
@@ -126,8 +133,9 @@ fn abrir_janela(app: &tauri::AppHandle, id: &str, item: Option<Item>) -> Result<
         Some(i) => format!("index.html?app={id}&tipo={}&item={}{}", i.tipo, i.id, i.caminho.map(|c| format!("&caminho={}", na_url(&c))).unwrap_or_default()),
         None => format!("index.html?app={id}"),
     };
-    WebviewWindowBuilder::new(app, id, WebviewUrl::App(url.into()))
-        .title(titulo)
+    let b = WebviewWindowBuilder::new(app, id, WebviewUrl::App(url.into()));
+    let b = if escondido() { b.position(-32000.0, -32000.0).focused(false).skip_taskbar(true) } else { b };
+    b.title(titulo)
         .icon(tauri::image::Image::from_bytes(icone).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?
         .inner_size(1200.0, 780.0)
@@ -907,6 +915,12 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            if escondido() {
+                if let Some(j) = app.get_webview_window("main") {
+                    let _ = j.set_position(tauri::LogicalPosition::new(-32000.0, -32000.0));
+                    let _ = j.set_skip_taskbar(true);
+                }
+            }
             let home = paths::home(|| app.path().app_data_dir().ok())
                 .ok_or("não achei a pasta de dados")?;
             let banco = db::abrir(&paths::banco(&home))?;
@@ -1033,6 +1047,8 @@ pub fn run() {
             excel::excel_limpar,
             excel::excel_formatar,
             excel::excel_largura,
+            excel::excel_altura,
+            excel::excel_mesclar,
             excel::excel_filtrar,
             excel::excel_valores_filtro,
             excel::excel_filtrar_coluna,

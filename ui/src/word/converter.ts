@@ -68,6 +68,8 @@ const comecarExtras = (doc: No) => { extras = { notas: [], comentarios: new Map(
 
 /** Espaçamento entre linhas no .docx (240 = simples). */
 const entre = (n: No) => (n.attrs?.entrelinhas ? { line: Math.round(240 * n.attrs.entrelinhas) } : {});
+/** Recuo à esquerda no .docx (709 = 1,25 cm). */
+const recuo = (n: No) => (n.attrs?.recuo ? { indent: { left: 709 * n.attrs.recuo } } : {});
 
 /** Cabeçalho e rodapé do .docx, com o número da página se pedido. */
 function cabecalhoRodape(doc: No) {
@@ -169,11 +171,11 @@ function blocosDocx(nos: No[] | undefined, imagens: Map<string, Medida>, nivel =
     const alinhamento = ALINHAMENTO[n.attrs?.textAlign ?? ""];
     switch (n.type) {
       case "paragraph":
-        saida.push(new Paragraph({ children: runsDocx(n.content, imagens), alignment: alinhamento, spacing: { after: 120, ...entre(n) } }));
+        saida.push(new Paragraph({ children: runsDocx(n.content, imagens), alignment: alinhamento, spacing: { after: 120, ...entre(n) }, ...recuo(n) }));
         break;
       case "heading": {
         const h = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3][Math.min(2, (n.attrs?.level ?? 1) - 1)];
-        saida.push(new Paragraph({ heading: h, children: runsDocx(n.content, imagens), alignment: alinhamento, ...(n.attrs?.entrelinhas ? { spacing: entre(n) } : {}) }));
+        saida.push(new Paragraph({ heading: h, children: runsDocx(n.content, imagens), alignment: alinhamento, ...(n.attrs?.entrelinhas ? { spacing: entre(n) } : {}), ...recuo(n) }));
         break;
       }
       case "blockquote":
@@ -367,7 +369,7 @@ export function perdeNoMarkdown(doc: No): boolean {
   let perde = false;
   const ver = (n: No) => {
     if (n.attrs?.textAlign && n.attrs.textAlign !== "left") perde = true;
-    if (n.type === "notaRodape" || n.type === "sumario" || n.attrs?.entrelinhas || n.attrs?.cabecalho || n.attrs?.rodape || n.attrs?.numeroPagina) perde = true;
+    if (n.type === "notaRodape" || n.type === "sumario" || n.attrs?.entrelinhas || n.attrs?.recuo || n.attrs?.cabecalho || n.attrs?.rodape || n.attrs?.numeroPagina) perde = true;
     if (n.marks?.some((m) => ["underline", "highlight", "comentario", "sobrescrito", "subscrito"].includes(m.type) || (m.type === "textStyle" && Object.values(m.attrs ?? {}).some(Boolean)))) perde = true;
     (n.content ?? []).forEach(ver);
   };
@@ -412,11 +414,11 @@ function blocosPdf(nos: No[] | undefined, imagens: Map<string, Medida>): any[] {
     switch (n.type) {
       case "paragraph":
         if ((n.content ?? []).length === 1 && n.content![0].type === "image") { saida.push(...blocosPdf(n.content, imagens)); break; }
-        saida.push({ text: runsPdf(n.content), alignment, margin: [0, 0, 0, 6], lineHeight: n.attrs?.entrelinhas ? n.attrs.entrelinhas * 1.15 : undefined });
+        saida.push({ text: runsPdf(n.content), alignment, margin: [(n.attrs?.recuo ?? 0) * 35.43, 0, 0, 6], lineHeight: n.attrs?.entrelinhas ? n.attrs.entrelinhas * 1.15 : undefined });
         break;
       case "heading": {
         const nv = Math.min(3, n.attrs?.level ?? 1);
-        saida.push({ text: runsPdf(n.content, { bold: true, fontSize: TAM_TITULO[nv] }), alignment, margin: [0, nv === 1 ? 10 : 8, 0, 6] });
+        saida.push({ text: runsPdf(n.content, { bold: true, fontSize: TAM_TITULO[nv] }), alignment, margin: [(n.attrs?.recuo ?? 0) * 35.43, nv === 1 ? 10 : 8, 0, 6] });
         break;
       }
       case "blockquote":

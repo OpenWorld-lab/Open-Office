@@ -14,6 +14,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { paginar, type Bloco } from "./pagina";
+import { Busca } from "./busca";
 
 /** Quebra de página manual (Ctrl+Enter). */
 export const QuebraPagina = Node.create({
@@ -95,6 +96,21 @@ export const Entrelinhas = Extension.create({
         default: null,
         parseHTML: (el) => { const v = parseFloat((el as HTMLElement).style.lineHeight); return v >= 1 && v <= 3 ? v : null; },
         renderHTML: (a) => (a.entrelinhas ? { style: `line-height: ${a.entrelinhas}` } : {}),
+      },
+    },
+  }],
+});
+
+/** Recuo do parágrafo à esquerda, em passos de 1,25 cm (até 8). */
+export const Recuo = Extension.create({
+  name: "recuo",
+  addGlobalAttributes: () => [{
+    types: ["paragraph", "heading"],
+    attributes: {
+      recuo: {
+        default: 0,
+        parseHTML: (el) => Math.min(8, Math.round((parseFloat((el as HTMLElement).style.marginLeft) || 0) / 47.24)),
+        renderHTML: (a) => (a.recuo ? { style: `margin-left: ${(a.recuo * 1.25).toFixed(2)}cm` } : {}),
       },
     },
   }],
@@ -244,7 +260,7 @@ export function criarEditor(el: HTMLElement, opcoes: { aoMudar: () => void; aoPa
   return new Editor({
     element: el,
     extensions: [
-      Documento, Entrelinhas, Sobrescrito, Subscrito,
+      Documento, Entrelinhas, Recuo, Sobrescrito, Subscrito, Busca,
       StarterKit.configure({ document: false, heading: { levels: [1, 2, 3] }, link: { openOnClick: false, autolink: true }, codeBlock: false }),
       TextStyle, Color, FontFamily, FontSize,
       Highlight.configure({ multicolor: true }),

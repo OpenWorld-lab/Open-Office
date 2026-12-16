@@ -112,3 +112,6 @@
 
 .giro-campo { display: inline-flex; align-items: center; gap: 4px; color: var(--text2); }
 
+
+.palco-edicao.pincel .el { cursor: copy; }
+

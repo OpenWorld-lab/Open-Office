@@ -12,6 +12,7 @@ import { quandoFoi } from "../kit/tempo";
 import { deBase64, extensao, nomeDoArquivo, paraBase64, semExtensao, wordApi } from "./api";
 import { FONTES, comentariosDe, contarPalavras, deDocx, paraDocx, paraMarkdown, paraPdf, perdeNoMarkdown, tarefasDoMarkdown, tituloDe, type No } from "./converter";
 import { criarEditor, lerImagem } from "./editor";
+import { buscar, estadoBusca, irPara, substituir, substituirTudo } from "./busca";
 import { A4, PASSO } from "./pagina";
 import "./word.css";
 
@@ -229,6 +230,8 @@ export default function Word(props: { caminho: string | null }) {
     else if (k === "o") fazer(abrirArquivo);
     else if (k === "n") fazer(novo);
     else if (k === "p" && aberto()) fazer(exportarPdf);
+    else if (k === "f" && aberto()) fazer(() => abrirBusca(false));
+    else if (k === "h" && aberto()) fazer(() => abrirBusca(true));
     else if (e.altKey && ["1", "2", "3"].includes(e.key)) fazer(() => editor?.chain().focus().toggleHeading({ level: Number(e.key) as 1 | 2 | 3 }).run());
   };
   onMount(async () => {
@@ -275,6 +278,29 @@ export default function Word(props: { caminho: string | null }) {
   };
   const entrelinhas = () => { versao(); return String(editor?.getAttributes(editor.isActive("heading") ? "heading" : "paragraph").entrelinhas ?? ""); };
   const mudarEntrelinhas = (v: string) => ch().updateAttributes("paragraph", { entrelinhas: v ? Number(v) : null }).updateAttributes("heading", { entrelinhas: v ? Number(v) : null }).run();
+  // ---------- localizar e substituir ----------
+  const [busca, setBusca] = createSignal<null | { substituir: boolean }>(null);
+  const [termo, setTermo] = createSignal("");
+  const [por, setPor] = createSignal("");
+  const [maiusc, setMaiusc] = createSignal(false);
+  const achados = () => { versao(); return editor ? estadoBusca(editor) : { achados: [], atual: 0 }; };
+  const abrirBusca = (sub: boolean) => {
+    const sel = editor && !editor.state.selection.empty ? editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, " ") : "";
+    if (sel && sel.length < 80) setTermo(sel);
+    setBusca({ substituir: sub });
+    if (editor) buscar(editor, termo(), maiusc());
+    setTimeout(() => (document.querySelector(".busca-word input") as HTMLInputElement | null)?.select());
+  };
+  const fecharBusca = () => { setBusca(null); if (editor) { buscar(editor, "", false); editor.commands.focus(); } };
+  const trocarTudo = () => { if (!editor) return; const n = substituirTudo(editor, por()); avisar(n ? `${n} ${n === 1 ? "troca feita" : "trocas feitas"}. Ctrl+Z desfaz.` : "Nada encontrado."); };
+  // ---------- recuo ----------
+  const naLista = () => ativo("listItem") || ativo("taskItem");
+  const mudarRecuo = (d: 1 | -1) => {
+    if (naLista()) { const tipo = ativo("taskItem") ? "taskItem" : "listItem"; d > 0 ? ch().sinkListItem(tipo).run() : ch().liftListItem(tipo).run(); return; }
+    const tipo = ativo("heading") ? "heading" : "paragraph";
+    const atual = Number(editor?.getAttributes(tipo).recuo ?? 0);
+    ch().updateAttributes(tipo, { recuo: Math.max(0, Math.min(8, atual + d)) }).run();
+  };
   const comentarios = () => { versao(); return editor ? comentariosDe(editor.getJSON() as No) : []; };
   const posDoComentario = (id: string) => {
     let de = -1, ate = -1;
@@ -353,6 +379,8 @@ export default function Word(props: { caminho: string | null }) {
           <select class="campo entrelinhas" aria-label="Espaçamento entre linhas" title="Espaçamento entre linhas" value={entrelinhas()} onChange={(e) => mudarEntrelinhas(e.currentTarget.value)}>
             <option value="">↕ Normal</option><option value="1">↕ 1,0</option><option value="1.15">↕ 1,15</option><option value="1.5">↕ 1,5</option><option value="2">↕ 2,0</option>
           </select>
+          <Botao titulo="Diminuir recuo" texto="⇤" fazer={() => mudarRecuo(-1)} />
+          <Botao titulo="Aumentar recuo" texto="⇥" fazer={() => mudarRecuo(1)} />
           <span class="sep" />
           <Botao titulo="Lista com marcadores" icone="marcadores" ligado={ativo("bulletList")} fazer={() => ch().toggleBulletList().run()} />
           <Botao titulo="Lista numerada" icone="numeros" ligado={ativo("orderedList")} fazer={() => ch().toggleOrderedList().run()} />
@@ -366,6 +394,7 @@ export default function Word(props: { caminho: string | null }) {
           <Botao titulo="Sumário (lista os títulos e se atualiza sozinho)" texto="☰" fazer={() => ch().insertContent({ type: "sumario" }).run()} />
           <Botao titulo={ativo("notaRodape") ? "Mudar a nota de rodapé" : "Nota de rodapé"} texto="¹" ligado={ativo("notaRodape")} fazer={nota} />
           <Botao titulo="Comentário no trecho selecionado" texto="💬" fazer={comentar} />
+          <Botao titulo="Localizar e substituir (Ctrl+F, Ctrl+H)" texto="⌕" ligado={!!busca()} fazer={() => (busca() ? fecharBusca() : abrirBusca(true))} />
           <Botao titulo="Cabeçalho, rodapé e número da página" texto="▤" ligado={!!(pagina().cabecalho || pagina().rodape || pagina().numeroPagina)} fazer={() => setPedindoPagina(true)} />
           <Botao titulo="Limpar formatação" icone="limpar" fazer={() => ch().unsetAllMarks().clearNodes().run()} />
           <Show when={ativo("table")}>
@@ -415,6 +444,28 @@ export default function Word(props: { caminho: string | null }) {
         </footer>
       </Show>
 
+      <Show when={aberto() && busca()}>
+        <div class="busca-word card" role="search" onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); fecharBusca(); } }}>
+          <div class="linha-busca">
+            <input class="campo" placeholder="Localizar" aria-label="Localizar" value={termo()}
+              onInput={(e) => { setTermo(e.currentTarget.value); if (editor) buscar(editor, termo(), maiusc()); }}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (editor) irPara(editor, e.shiftKey ? -1 : 1); } }} />
+            <span class="conta" aria-live="polite">{termo() ? (achados().achados.length ? `${achados().atual + 1} de ${achados().achados.length}` : "nenhum") : ""}</span>
+            <button class="mini" aria-label="Anterior" title="Anterior (Shift+Enter)" onClick={() => editor && irPara(editor, -1)}>↑</button>
+            <button class="mini" aria-label="Próximo" title="Próximo (Enter)" onClick={() => editor && irPara(editor, 1)}>↓</button>
+            <button class="mini" classList={{ ligado: maiusc() }} aria-pressed={maiusc()} aria-label="Diferenciar maiúsculas e acentos" title="Diferenciar maiúsculas e acentos" onClick={() => { setMaiusc(!maiusc()); if (editor) buscar(editor, termo(), maiusc()); }}>Aa</button>
+            <button class="mini" aria-label="Fechar busca" onClick={fecharBusca}><Icone nome="fechar" tamanho={14} /></button>
+          </div>
+          <Show when={busca()!.substituir} fallback={<button class="botao fantasma mais-busca" onClick={() => setBusca({ substituir: true })}>Substituir…</button>}>
+            <div class="linha-busca">
+              <input class="campo" placeholder="Substituir por" aria-label="Substituir por" value={por()} onInput={(e) => setPor(e.currentTarget.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (editor) substituir(editor, por()); } }} />
+              <button class="botao fantasma" disabled={!achados().achados.length} onClick={() => editor && substituir(editor, por())}>Substituir</button>
+              <button class="botao fantasma" disabled={!achados().achados.length} onClick={trocarTudo}>Tudo</button>
+            </div>
+          </Show>
+        </div>
+      </Show>
       <Show when={aberto() && comentarios().length}>
         <aside class="painel-comentarios" aria-label="Comentários">
           <h2 class="micro-label">Comentários</h2>

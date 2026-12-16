@@ -255,6 +255,23 @@ export default function Slides(props: { caminho: string | null }) {
     if (!id) return;
     mudarSlide((s) => { const e = s.elementos.find((x) => x.id === id)!; const resto = s.elementos.filter((x) => x.id !== id); return { ...s, elementos: frente ? [...resto, e] : [e, ...resto] }; });
   };
+  /** Põe a caixa na borda ou no centro do slide. */
+  const alinharNoSlide = (onde: "esq" | "centro" | "dir" | "topo" | "meio" | "base") => {
+    const e = elSel();
+    if (!e) return;
+    const x = onde === "esq" ? 0 : onde === "centro" ? (LARGURA - e.w) / 2 : onde === "dir" ? LARGURA - e.w : e.x;
+    const y = onde === "topo" ? 0 : onde === "meio" ? (ALTURA - e.h) / 2 : onde === "base" ? ALTURA - e.h : e.y;
+    mudarEl(e.id, { x: Math.round(x), y: Math.round(y) });
+  };
+  // ---------- copiar formatação ----------
+  const [pincel, setPincel] = createSignal<Elemento | null>(null);
+  /** Leva a aparência de `de` para `para` (só o que faz sentido entre os dois tipos). */
+  const aplicarFormato = (de: Elemento, para: Elemento): Elemento => {
+    if (de.tipo === "texto" && para.tipo === "texto") return { ...para, estilo: { ...de.estilo }, fundo: de.fundo, trechos: undefined };
+    if (de.tipo === "forma" && para.tipo === "forma") return { ...para, preenchimento: de.preenchimento, borda: de.borda, espessura: de.espessura };
+    if (de.tipo === "tabela" && para.tipo === "tabela") return { ...para, tamanho: de.tamanho, cabecalho: de.cabecalho };
+    return { ...para, animacao: de.animacao };
+  };
   const colarEl = (e: Elemento) => inserir({ ...structuredClone(e), id: novoId(), x: e.x + 20, y: e.y + 20 });
   const inserirTabela = (v: string) => { const [l, c] = v.split("x").map(Number); inserir(novaTabela(l, c, 80, 140, 800)); };
   const mudarTab = (f: (t: Tabela) => Tabela) => { const e = elSel(); if (e?.tipo === "tabela") mudarEl(e.id, f(e)); };
@@ -278,6 +295,14 @@ export default function Slides(props: { caminho: string | null }) {
   function arrastar(ev: MouseEvent, id: string, alca?: (typeof ALCAS)[number] | "giro") {
     if (ev.button !== 0 || !slide()) return;
     if (editando() === id) return;
+    const molde = pincel();
+    if (molde && !alca && molde.id !== id) {
+      ev.preventDefault();
+      setPincel(null);
+      mudarEl(id, (el) => aplicarFormato(molde, el));
+      setSel(id);
+      return;
+    }
     ev.preventDefault();
     ev.stopPropagation();
     if (editando()) setEditando(null);
@@ -335,7 +360,7 @@ export default function Slides(props: { caminho: string | null }) {
     if (!ap()) { if (mod && k === "n") fazer(() => nova()); return; }
     const alvo = ev.target as HTMLElement;
     const digitando = alvo.tagName === "TEXTAREA" || alvo.tagName === "INPUT" || alvo.tagName === "SELECT" || alvo.isContentEditable;
-    if (ev.key === "Escape") return fazer(() => { if (editando()) setEditando(null); else setSel(null); areaPalco.focus(); });
+    if (ev.key === "Escape") return fazer(() => { if (pincel()) setPincel(null); else if (editando()) setEditando(null); else setSel(null); areaPalco.focus(); });
     if (digitando) return;
     if (mod && k === "z") return fazer(() => desfazer(ev.shiftKey));
     if (mod && k === "y") return fazer(() => desfazer(true));
@@ -562,6 +587,12 @@ export default function Slides(props: { caminho: string | null }) {
             <select class="campo" aria-label="Animação" title="Animação de entrada (um clique cada)" value={e().animacao} onChange={(ev) => mudarEl(e().id, { animacao: ev.currentTarget.value as Animacao })}>
               <For each={ANIMACOES}>{([v, n]) => <option value={v}>{n}</option>}</For>
             </select>
+            <B t="🖌" titulo={pincel() ? "Clique na caixa que vai receber a formatação (Esc cancela)" : "Copiar formatação para outra caixa"} ligado={!!pincel()} fazer={() => setPincel(pincel() ? null : structuredClone(e()))} />
+            <select class="campo" aria-label="Alinhar no slide" value="" onChange={(ev) => { const v = ev.currentTarget.value; ev.currentTarget.value = ""; if (v) alinharNoSlide(v as "esq"); }}>
+              <option value="" disabled>Alinhar no slide…</option>
+              <option value="esq">À esquerda</option><option value="centro">No centro (horizontal)</option><option value="dir">À direita</option>
+              <option value="topo">No topo</option><option value="meio">No meio (vertical)</option><option value="base">Embaixo</option>
+            </select>
             <B t="⬆" titulo="Trazer para a frente" fazer={() => ordem(true)} />
             <B t="⬇" titulo="Mandar para trás" fazer={() => ordem(false)} />
             <B t="⧉" titulo="Duplicar (Ctrl+D)" fazer={() => colarEl(e())} />
@@ -592,7 +623,7 @@ export default function Slides(props: { caminho: string | null }) {
             <button class="novo-slide" onClick={() => novoSlideAqui("conteudo")}><Icone nome="mais" tamanho={16} /> Novo slide</button>
           </nav>
           <div class="centro-slides">
-            <div class="palco-edicao" ref={observarPalco} tabIndex={0} onMouseDown={(e) => { if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains("folha-slide")) { setSel(null); setEditando(null); areaPalco.focus(); } }}>
+            <div class="palco-edicao" classList={{ pincel: !!pincel() }} ref={observarPalco} tabIndex={0} onMouseDown={(e) => { if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains("folha-slide")) { setSel(null); setEditando(null); areaPalco.focus(); } }}>
               <Show when={slide()}>{(s) => (
                 <div class="moldura" style={{ width: `${LARGURA * escala()}px`, height: `${ALTURA * escala()}px` }}>
                   <Vista slide={s()} tema={t()} escala={escala()} dicas editando={editando()}

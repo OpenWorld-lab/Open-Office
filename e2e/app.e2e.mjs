@@ -20,7 +20,7 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 if (!existsSync(exe)) { console.error(`não achei ${exe}; rode antes: npx tauri build --debug --no-bundle`); process.exit(2); }
 
 const app = spawn(exe, [], {
-  env: { ...process.env, OPEN_OFFICE_HOME: home, OPEN_OFFICE_NO_UPDATE: "1", WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${porta}` },
+  env: { ...process.env, OPEN_OFFICE_HOME: home, OPEN_OFFICE_NO_UPDATE: "1", OPEN_OFFICE_FORA_DA_TELA: "1", WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${porta}` },
   stdio: "inherit",
 });
 let saiu = null;
@@ -240,6 +240,20 @@ try {
   await word.click("button[aria-label^='Sobrescrito']");
   await esperar(200);
   ok("sobrescrito no trecho", (await word.locator(".texto-doc sup:not(.nota-rodape)").first().innerText().catch(() => "")) === "2");
+  // localizar e substituir
+  await word.keyboard.press("End");
+  await word.keyboard.type(" gato e gato");
+  await word.keyboard.press("Control+h");
+  await word.waitForSelector(".busca-word input[aria-label='Localizar']");
+  await word.fill(".busca-word input[aria-label='Localizar']", "GATO");
+  await esperar(200);
+  const conta = await word.locator(".busca-word .conta").innerText().catch(() => "");
+  await word.fill(".busca-word input[aria-label='Substituir por']", "cão");
+  await word.click(".busca-word button:has-text('Tudo')");
+  await esperar(300);
+  const textoDoc = await word.locator(".texto-doc").innerText();
+  ok("localiza sem ligar para maiúsculas e troca tudo", / de 2$/.test(conta) && textoDoc.includes("cão e cão") && !textoDoc.includes("gato"));
+  await word.keyboard.press("Escape");
   await launcher.evaluate(() => window.dispatchEvent(new Event("focus")));
   await esperar(800);
   ok("recentes do launcher mostram o documento", (await launcher.locator(".recentes").innerText().catch(() => "")).includes("anotações"));
@@ -324,6 +338,27 @@ try {
   await excel.click("button[aria-label^='Tirar o filtro']");
   await esperar(400);
   ok("tirar o filtro mostra tudo de novo", (await cel("A2")) === "Bia");
+  // mesclar e altura de linha
+  await irPara("A6");
+  await excel.keyboard.type("Título largo");
+  await excel.keyboard.press("Enter");
+  await irPara("A6");
+  await excel.keyboard.press("Shift+ArrowRight");
+  await excel.keyboard.press("Shift+ArrowRight");
+  await excel.click("button[aria-label^='Mesclar células']");
+  await esperar(400);
+  const largA6 = Math.max(0, ...(await excel.locator(".cel[data-ref='A6']").evaluateAll((es) => es.map((e) => e.getBoundingClientRect().width))));
+  const largA1 = await excel.locator(".cel[data-ref='A1']").evaluate((e) => e.getBoundingClientRect().width).catch(() => 1);
+  const alca = excel.locator(".cab-linhas .cab-lin >> nth=2").locator(".alca-lin");
+  const bb = await alca.boundingBox();
+  if (bb) { await excel.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await excel.mouse.down(); await excel.mouse.move(bb.x + bb.width / 2, bb.y + 23, { steps: 4 }); await excel.mouse.up(); }
+  await esperar(500);
+  const altA3 = await excel.locator(".cel[data-ref='A3']").evaluate((e) => e.getBoundingClientRect().height).catch(() => 0);
+  ok("arrastar o número da linha muda a altura", altA3 > 38);
+  const xlsx4 = join(home, "vendas4.xlsx");
+  await excel.evaluate((c) => window.__TAURI_INTERNALS__.invoke("excel_salvar_como", { caminho: c, aba: 0 }), xlsx4);
+  const folha4 = await (await JSZip.loadAsync(readFileSync(xlsx4))).file("xl/worksheets/sheet1.xml").async("string");
+  ok("o .xlsx leva a mescla e a altura", folha4.includes('<mergeCell ref="A6:C6"') && /<row r="3"[^>]*customHeight="1"/.test(folha4));
 
   // 7. Open Slides: abrir .pptx de outro programa, editar, salvar sozinho, rascunho, PDF e apresentar
   const pptFora = join(home, "Reunião.pptx");
@@ -404,6 +439,18 @@ try {
   await slides.locator(".palco-edicao .celula-tabela").first().fill("Mês");
   await slides.keyboard.press("Escape");
   await esperar(300);
+  // alinhar no slide e copiar formatação
+  await slides.click(".palco-edicao .el-forma");
+  await slides.selectOption("select[aria-label='Alinhar no slide']", "centro");
+  await esperar(200);
+  const forma = await slides.locator(".palco-edicao .el-forma").evaluate((e) => ({ x: parseFloat(e.style.left), w: parseFloat(e.style.width) }));
+  ok("Slides centraliza a caixa no slide", Math.abs(forma.x - (960 - forma.w) / 2) <= 1);
+  const textosEl = slides.locator(".palco-edicao .el-texto");
+  await textosEl.nth(0).click();
+  await slides.click("button[aria-label^='Copiar formatação']");
+  await textosEl.nth(1).click({ force: true });
+  await esperar(200);
+  const tam = (i) => textosEl.nth(i).locator(".texto-el").evaluate((e) => getComputedStyle(e).fontSize);
   ok("Slides põe tabela e gira a forma", (await slides.locator(".palco-edicao .el-tabela td").first().innerText()) === "Mês" && /rotate\(30deg\)/.test(await slides.locator(".palco-edicao .el-forma").getAttribute("style")));
   const pptTab = join(home, "tabela.pptx");
   await slides.evaluate((c) => window.__slides.salvarComo(c), pptTab);

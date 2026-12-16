@@ -118,6 +118,10 @@ pub fn para_xlsx(p: &Pasta) -> Result<Vec<u8>, String> {
     for (a, aba) in p.dados.abas.iter().enumerate() {
         let ws = wb.add_worksheet();
         ws.set_name(&aba.nome).map_err(e)?;
+        // blocos mesclados primeiro: a primeira célula é gravada de novo logo abaixo, com o valor e o estilo dela
+        for &(l1, c1, l2, c2) in &aba.mescladas {
+            ws.merge_range(l1, c1 as u16, l2, c2 as u16, "", &Format::new()).map_err(e)?;
+        }
         for ((l, c), cel) in &aba.celulas {
             let (l, c16) = (*l, *c as u16);
             let f = &formatos[&cel.estilo];
@@ -134,6 +138,9 @@ pub fn para_xlsx(p: &Pasta) -> Result<Vec<u8>, String> {
         }
         for (c, w) in &aba.larguras {
             ws.set_column_width_pixels(*c as u16, *w as u32).map_err(e)?;
+        }
+        for (l, h) in &aba.alturas {
+            ws.set_row_height_pixels(*l, *h as u32).map_err(e)?;
         }
         if aba.congelar != (0, 0) {
             ws.set_freeze_panes(aba.congelar.0, aba.congelar.1 as u16).map_err(e)?;
@@ -363,8 +370,19 @@ pub fn de_xlsx(bytes: &[u8]) -> Result<Aberto, String> {
                 aba.larguras.insert(c, (w * 7.0 + 5.0).round());
             }
         }
-        if !ws.get_merge_cells().is_empty() {
-            avisos.push(format!("a aba \"{}\" tinha células mescladas, que foram separadas", ws.get_name()));
+        for row in ws.get_row_dimensions() {
+            let l = row.get_row_num().saturating_sub(1);
+            let h = *row.get_height();
+            if *row.get_custom_height() && h > 0.0 && l < MAX_LINHAS {
+                aba.alturas.insert(l, (h * 4.0 / 3.0).round());
+            }
+        }
+        for m in ws.get_merge_cells() {
+            let r = m.get_range();
+            let mut pontas = r.split(":").filter_map(|x| super::endereco::ler(x.trim()));
+            if let (Some((l1, c1, ..)), Some((l2, c2, ..))) = (pontas.next(), pontas.next()) {
+                if l2 < MAX_LINHAS && c2 < MAX_COLUNAS { aba.mescladas.push((l1.min(l2), c1.min(c2), l1.max(l2), c1.max(c2))); }
+            }
         }
         abas.push(aba);
     }

@@ -106,3 +106,7 @@
 .valores-filtro label:hover { background: var(--hover, #f1f3f5); }
 .valores-filtro .todos { font-weight: 600; }
 .menu-filtro footer { display: flex; justify-content: space-between; gap: 8px; }
+
+/* altura de linha e células mescladas */
+.alca-lin { position: absolute; left: 0; bottom: -3px; width: 100%; height: 6px; cursor: row-resize; z-index: 1; }
+.cab-lin { overflow: visible; }

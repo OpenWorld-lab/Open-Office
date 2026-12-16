@@ -124,3 +124,13 @@
 .dlg-word .campo-rotulo { display: grid; gap: 4px; margin: 8px 0; font-size: var(--text-muted); color: var(--text3); }
 .dlg-word .marcar { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font-size: var(--text-muted); }
 .texto-doc sup, .texto-doc sub { font-size: 0.72em; line-height: 0; }
+
+/* localizar e substituir */
+.texto-doc .achado { background: #fde68a; border-radius: 2px; }
+.texto-doc .achado.atual { background: #f59e0b; color: #1b1b1b; }
+.busca-word { position: fixed; right: 16px; top: 104px; z-index: 8; width: 380px; padding: 8px; display: grid; gap: 6px; }
+.busca-word .linha-busca { display: flex; align-items: center; gap: 4px; }
+.busca-word .linha-busca .campo { flex: 1; min-width: 0; }
+.busca-word .conta { min-width: 56px; color: var(--text3); font-size: var(--text-muted); text-align: right; }
+.busca-word .mini.ligado { background: var(--hover, #e8eaed); font-weight: 700; }
+.busca-word .mais-busca { justify-self: start; }

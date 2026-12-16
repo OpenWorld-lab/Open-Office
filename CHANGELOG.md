@@ -1,5 +1,11 @@
 # Registro de decisões
 
+## Rodada 3 de recursos (v0.8.0)
+
+- Excel: mesclar células (botão ⊞, Ctrl+Z desfaz) e altura de linha arrastando o número da linha; os dois vão e voltam no .xlsx.
+- Word: localizar e substituir (Ctrl+F, Ctrl+H), ignorando maiúsculas e acentos se quiser; aumentar e diminuir recuo do parágrafo (vai para o .docx e o PDF).
+- Slides: alinhar a caixa no slide (esquerda, centro, direita, topo, meio, embaixo) e copiar formatação de uma caixa para outra (🖌).
+- Testes automáticos abrem as janelas fora da tela.
 ## 2026-12-15 — Decisões iniciais
 
 - **Tecnologia:** Tauri 2 + Rust no núcleo e SolidJS + TypeScript + Vite na interface. Rust puro (egui) e Electron foram descartados: egui dá trabalho demais para editor rico e planilha; Electron é pesado demais.
