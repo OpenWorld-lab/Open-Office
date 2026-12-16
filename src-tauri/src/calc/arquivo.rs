@@ -138,6 +138,21 @@ pub fn para_xlsx(p: &Pasta) -> Result<Vec<u8>, String> {
         if aba.congelar != (0, 0) {
             ws.set_freeze_panes(aba.congelar.0, aba.congelar.1 as u16).map_err(e)?;
         }
+        if let Some(fl) = &aba.filtro {
+            let (l1, c1, l2, c2) = fl.area;
+            ws.autofilter(l1, c1 as u16, l2, c2 as u16).map_err(e)?;
+            ws.filter_automatic_off();
+            for (c, valores) in &fl.colunas {
+                let mut cond = rust_xlsxwriter::FilterCondition::new();
+                for v in valores {
+                    cond = if v.is_empty() { cond.add_list_blanks_filter() } else { cond.add_list_filter(v.as_str()) };
+                }
+                ws.filter_column(*c as u16, &cond).map_err(e)?;
+            }
+            for l in p.ocultas(a) {
+                ws.set_row_hidden(l).map_err(e)?;
+            }
+        }
         for r in &aba.regras {
             let mut f = Format::new();
             if let Some(c) = r.fundo.as_deref().and_then(cor) { f = f.set_background_color(c); }

@@ -220,6 +220,30 @@ pub fn excel_congelar(ex: tauri::State<Excel>, aba: usize, linhas: u32, colunas:
 }
 
 #[tauri::command]
+pub fn excel_filtrar(ex: tauri::State<Excel>, aba: usize, area: Option<Area>) -> R<Option<Area>> {
+    com(&ex, |a| {
+        // uma célula só: o filtro vale para o bloco de dados em volta dela
+        let area = match area {
+            Some(x) if x.0 == x.2 && x.1 == x.3 => Some(a.pasta.regiao(aba, x.0, x.1)?),
+            outra => outra,
+        };
+        if let Some(x) = area { if x.0 == x.2 { return Err("Selecione um bloco com títulos e pelo menos uma linha de dados.".into()) } }
+        a.pasta.filtrar(aba, area)?;
+        Ok(area)
+    })
+}
+
+#[tauri::command]
+pub fn excel_valores_filtro(ex: tauri::State<Excel>, aba: usize, c: u32) -> R<Vec<String>> {
+    com(&ex, |a| a.pasta.valores_filtro(aba, c))
+}
+
+#[tauri::command]
+pub fn excel_filtrar_coluna(ex: tauri::State<Excel>, aba: usize, c: u32, valores: Option<Vec<String>>) -> R<()> {
+    com(&ex, |a| a.pasta.filtrar_coluna(aba, c, valores))
+}
+
+#[tauri::command]
 pub fn excel_largura(ex: tauri::State<Excel>, aba: usize, c: u32, px: f64) -> R<()> {
     com(&ex, |a| a.pasta.largura(aba, c, px))
 }

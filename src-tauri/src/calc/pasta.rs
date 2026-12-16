@@ -163,11 +163,21 @@ pub struct Aba {
     /// Linhas e colunas congeladas (0 = nenhuma).
     #[serde(default)]
     pub congelar: (u32, u32),
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filtro: Option<Filtro>,
+}
+
+/// Filtro sobre um bloco: a primeira linha é o cabeçalho; cada coluna filtrada guarda os textos que continuam à vista.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Filtro {
+    pub area: (u32, u32, u32, u32),
+    #[serde(default)]
+    pub colunas: BTreeMap<u32, Vec<String>>,
 }
 
 impl Aba {
     pub fn nova(nome: &str) -> Aba {
-        Aba { nome: nome.into(), celulas: BTreeMap::new(), larguras: BTreeMap::new(), graficos: vec![], regras: vec![], congelar: (0, 0) }
+        Aba { nome: nome.into(), celulas: BTreeMap::new(), larguras: BTreeMap::new(), graficos: vec![], regras: vec![], congelar: (0, 0), filtro: None }
     }
     /// Última linha e coluna com algo (para colunas inteiras e para o tamanho da grade).
     pub fn extensao(&self) -> (u32, u32) {
@@ -223,6 +233,9 @@ pub struct Janela {
     pub linhas: u32,
     pub colunas: u32,
     pub congelar: (u32, u32),
+    pub filtro: Option<Filtro>,
+    /// Linhas escondidas pelo filtro, em ordem.
+    pub ocultas: Vec<u32>,
 }
 
 // ---------- números na tela ----------
@@ -754,7 +767,7 @@ impl Pasta {
             })
             .collect();
         let (ul, uc) = aba.extensao();
-        Ok(Janela { celulas, larguras: aba.larguras.iter().map(|(c, w)| (*c, *w)).collect(), linhas: ul, colunas: uc, congelar: aba.congelar })
+        Ok(Janela { celulas, larguras: aba.larguras.iter().map(|(c, w)| (*c, *w)).collect(), linhas: ul, colunas: uc, congelar: aba.congelar, filtro: aba.filtro.clone(), ocultas: self.ocultas(a) })
     }
 
     /// Bloco de dados em volta da célula (até achar linha e coluna vazias), como a seleção automática de toda planilha.
@@ -828,6 +841,54 @@ impl Pasta {
         self.aba(a)?;
         self.guardar();
         self.dados.abas[a].regras = regras;
+        Ok(())
+    }
+
+    /// Texto que a célula mostra ("" se vazia).
+    pub fn texto_em(&self, a: usize, l: u32, c: u32) -> String {
+        let Ok(aba) = self.aba(a) else { return String::new() };
+        aba.celulas.get(&(l, c)).map(|cel| mostrar(&self.valor(a, l, c), self.estilo(cel.estilo))).unwrap_or_default()
+    }
+
+    /// Linhas que o filtro esconde.
+    pub fn ocultas(&self, a: usize) -> Vec<u32> {
+        let Some(f) = self.aba(a).ok().and_then(|x| x.filtro.as_ref()) else { return vec![] };
+        if f.colunas.is_empty() { return vec![] }
+        let conjuntos: Vec<(u32, std::collections::HashSet<String>)> = f.colunas.iter().map(|(c, v)| (*c, v.iter().map(|s| s.to_lowercase()).collect())).collect();
+        (f.area.0 + 1..=f.area.2).filter(|&l| conjuntos.iter().any(|(c, ok)| !ok.contains(&self.texto_em(a, l, *c).to_lowercase()))).collect()
+    }
+
+    /// Liga o filtro num bloco (com cabeçalho) ou desliga (None).
+    pub fn filtrar(&mut self, a: usize, area: Option<(u32, u32, u32, u32)>) -> Result<(), String> {
+        self.aba(a)?;
+        self.guardar();
+        self.dados.abas[a].filtro = area.map(|area| Filtro { area, colunas: BTreeMap::new() });
+        Ok(())
+    }
+
+    /// Valores diferentes de uma coluna do filtro (sem o cabeçalho), em ordem; "" quer dizer vazias.
+    pub fn valores_filtro(&self, a: usize, c: u32) -> Result<Vec<String>, String> {
+        let f = self.aba(a)?.filtro.as_ref().ok_or("Sem filtro nesta aba.")?;
+        let mut vistos: Vec<String> = vec![];
+        let mut chaves = std::collections::HashSet::new();
+        for l in f.area.0 + 1..=f.area.2 {
+            let t = self.texto_em(a, l, c);
+            if chaves.insert(t.to_lowercase()) { vistos.push(t); }
+        }
+        vistos.sort_by(|x, y| match (numero_de(x), numero_de(y)) {
+            (Some(p), Some(q)) => p.partial_cmp(&q).unwrap_or(std::cmp::Ordering::Equal),
+            _ => (x.is_empty(), x.to_lowercase()).cmp(&(y.is_empty(), y.to_lowercase())),
+        });
+        Ok(vistos)
+    }
+
+    /// Escolhe o que fica à vista numa coluna do filtro (None = tudo).
+    pub fn filtrar_coluna(&mut self, a: usize, c: u32, valores: Option<Vec<String>>) -> Result<(), String> {
+        let f = self.aba(a)?.filtro.as_ref().ok_or("Sem filtro nesta aba.")?;
+        if c < f.area.1 || c > f.area.3 { return Err("Essa coluna está fora do filtro.".into()) }
+        self.guardar();
+        let f = self.dados.abas[a].filtro.as_mut().unwrap();
+        match valores { Some(v) => { f.colunas.insert(c, v); } None => { f.colunas.remove(&c); } }
         Ok(())
     }
 
@@ -1258,6 +1319,25 @@ mod tests {
         assert_eq!(j.congelar, (1, 0));
         assert!(p.desfazer());
         assert_eq!(p.janela(0, (0, 0, 5, 1)).unwrap().congelar, (0, 0));
+    }
+
+    #[test]
+    fn filtro_esconde_linhas_e_lista_valores() {
+        let mut p = com(&[("A1", "Cidade"), ("B1", "Total"), ("A2", "Rio"), ("B2", "10"), ("A3", "Recife"), ("B3", "7"), ("A4", "rio"), ("B4", "3"), ("B5", "1")]);
+        p.filtrar(0, Some((0, 0, 4, 1))).unwrap();
+        assert_eq!(p.valores_filtro(0, 0).unwrap(), vec!["Recife", "Rio", ""]);
+        assert_eq!(p.valores_filtro(0, 1).unwrap(), vec!["1", "3", "7", "10"]);
+        p.filtrar_coluna(0, 0, Some(vec!["Rio".into()])).unwrap();
+        assert_eq!(p.ocultas(0), vec![2, 4]);
+        p.filtrar_coluna(0, 1, Some(vec!["10".into()])).unwrap();
+        assert_eq!(p.janela(0, (0, 0, 5, 1)).unwrap().ocultas, vec![2, 3, 4]);
+        p.filtrar_coluna(0, 0, None).unwrap();
+        assert_eq!(p.ocultas(0), vec![2, 3, 4]);
+        assert!(p.filtrar_coluna(0, 5, None).is_err());
+        p.filtrar(0, None).unwrap();
+        assert!(p.ocultas(0).is_empty());
+        assert!(p.desfazer());
+        assert_eq!(p.ocultas(0), vec![2, 3, 4]);
     }
 
     #[test]

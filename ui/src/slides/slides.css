@@ -59,7 +59,8 @@
 .texto-el .marcador { position: relative; padding-left: 1.1em; }
 .texto-el .marcador::before { content: "•"; position: absolute; left: 0.15em; }
 .texto-el.dica { outline: 1.5px dashed rgba(128, 128, 128, 0.55); opacity: 0.55; }
-.editor-texto { margin: 0; border: 0; outline: none; resize: none; overflow: hidden; display: block; cursor: text; }
+.editor-texto { margin: 0; border: 0; outline: none; overflow: hidden; cursor: text; }
+.editor-texto .linha:empty::after { content: "\200b"; }
 
 /* apresentar */
 .apresentando { position: fixed; inset: 0; z-index: 100; background: #000; color: #fff; }

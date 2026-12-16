@@ -141,6 +141,14 @@ export default function Excel(props: { caminho: string | null }) {
     mudou();
     avisar(`Classificado ${crescente ? "de A a Z" : "de Z a A"} pela coluna ${nome(0, sel().b[1]).replace(/\d+$/, "")}${cab ? "; a primeira linha ficou parada (cabeçalho)" : ""}.`);
   });
+  const [temFiltro, setTemFiltro] = createSignal(false);
+  const filtro = () => tentar(async () => {
+    if (temFiltro()) { await excelApi.filtrar(aba(), null); mudou(); avisar("Filtro tirado: todas as linhas voltaram."); return; }
+    const area = await excelApi.filtrar(aba(), selArea());
+    if (area) setSel({ a: [area[0], area[1]], b: [area[0], area[1]] });
+    mudou();
+    avisar("Filtro ligado: use ▾ nos títulos para escolher o que aparece.");
+  });
   const congelar = (v: string) => tentar(async () => {
     const [l, c] = sel().b;
     const [fl, fc] = v === "linha" ? [1, 0] : v === "coluna" ? [0, 1] : v === "aqui" ? [l, c] : [0, 0];
@@ -256,6 +264,7 @@ export default function Excel(props: { caminho: string | null }) {
           <span class="sep" />
           <B t="A↓Z" titulo="Classificar de A a Z pela coluna da célula ativa" fazer={() => classificar(true)} />
           <B t="Z↓A" titulo="Classificar de Z a A pela coluna da célula ativa" fazer={() => classificar(false)} />
+          <B t="▽" titulo={temFiltro() ? "Tirar o filtro" : "Filtro (a primeira linha do bloco são os títulos)"} ligado={temFiltro()} fazer={filtro} />
           <B t="◐" titulo="Realçar células (formatação condicional)" ligado={painelRegras()} fazer={() => setPainelRegras(!painelRegras())} />
           <select class="campo" aria-label="Congelar painéis" value="" onChange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ""; if (v) congelar(v); }}>
             <option value="" disabled>Congelar…</option><option value="linha">Primeira linha</option><option value="coluna">Primeira coluna</option><option value="aqui">Acima e à esquerda da célula</option><option value="nada">Descongelar</option>
@@ -275,10 +284,10 @@ export default function Excel(props: { caminho: string | null }) {
         </div>
         <Show when={faixa()}><div class="faixa-excel">{faixa()} <button class="mini" aria-label="Fechar aviso" onClick={() => setFaixa("")}><Icone nome="fechar" tamanho={14} /></button></div></Show>
         <Show when={aba()} keyed>
-          {(a) => <Grade aba={a} estilos={estilos()} versao={versao()} sel={sel()} setSel={setSel} edicao={edicao()} setEdicao={setEdicao} confirmar={confirmar} mudou={mudou} avisar={avisar} />}
+          {(a) => <Grade aba={a} estilos={estilos()} versao={versao()} sel={sel()} setSel={setSel} edicao={edicao()} setEdicao={setEdicao} confirmar={confirmar} mudou={mudou} avisar={avisar} aoFiltro={setTemFiltro} />}
         </Show>
         <Show when={aba() === 0}>
-          <Grade aba={0} estilos={estilos()} versao={versao()} sel={sel()} setSel={setSel} edicao={edicao()} setEdicao={setEdicao} confirmar={confirmar} mudou={mudou} avisar={avisar} />
+          <Grade aba={0} estilos={estilos()} versao={versao()} sel={sel()} setSel={setSel} edicao={edicao()} setEdicao={setEdicao} confirmar={confirmar} mudou={mudou} avisar={avisar} aoFiltro={setTemFiltro} />
         </Show>
         <Show when={painelRegras()}>
           <Regras aba={aba()} area={selArea()} fechar={() => setPainelRegras(false)} mudou={mudou} avisar={avisar} />

@@ -1,5 +1,5 @@
 /** PDF: um slide por página, 720 × 405 pt, com as fontes do app. */
-import { ALTURA, LARGURA, corTexto, fonteTexto, tema, type Apresentacao, type Elemento } from "./modelo";
+import { ALTURA, LARGURA, corTexto, fonteTexto, pedacos, tema, type Apresentacao, type Elemento } from "./modelo";
 
 const K = 0.75; // pt por unidade
 const FONTE_PDF = { Roboto: "Roboto", "Roboto Serif": "RobotoSerif", "Roboto Mono": "RobotoMono" } as const;
@@ -57,7 +57,18 @@ export async function definicaoPdf(a: Apresentacao): Promise<any> {
         pagina.push({
           absolutePosition: { x: e.x * K + 5, y: e.y * K + 5 + dy },
           table: { widths: [largura], body: [[{
-            stack: linhas.map((l) => ({ text: (st.marcadores && l.trim() ? "•  " : "") + (l || " ") })),
+            stack: pedacos(e.texto, e.trechos).map((l) => ({
+              text: [
+                ...(st.marcadores && l.some((x) => !!x.t.trim()) ? [{ text: "•  " }] : []),
+                ...(l.length ? l.map((x) => ({
+                  text: x.t,
+                  ...(x.m.negrito !== undefined ? { bold: x.m.negrito } : {}),
+                  ...(x.m.italico !== undefined ? { italics: x.m.italico } : {}),
+                  ...(x.m.sublinhado !== undefined ? { decoration: x.m.sublinhado ? "underline" : undefined } : {}),
+                  ...(x.m.cor ? { color: x.m.cor } : {}),
+                })) : [{ text: " " }]),
+              ],
+            })),
             font: FONTE_PDF[fonteTexto(e, t)], fontSize: st.tamanho, color: corTexto(e, t), bold: st.negrito, italics: st.italico,
             decoration: st.sublinhado ? "underline" : undefined, alignment: st.alinhar === "centro" ? "center" : st.alinhar === "direita" ? "right" : "left", lineHeight: 1.1,
           }]] },

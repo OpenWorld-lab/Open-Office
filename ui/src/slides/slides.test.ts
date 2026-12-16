@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
-import { duplicarSlide, moverItem, mudarTabela, novaApresentacao, novaTabela, novoSlide, tituloDe, trocarLayout, type Texto } from "./modelo";
+import { caixaTexto, duplicarSlide, marcar, moverItem, pedacos, tirarMarca, tudoCom, mudarTabela, novaApresentacao, novaTabela, novoSlide, tituloDe, trocarLayout, type Texto } from "./modelo";
 import { PARTE_FIEL, dePptx, enxertar, paraPptx } from "./pptx";
 
 const textos = (s: { elementos: any[] }) => s.elementos.filter((e): e is Texto => e.tipo === "texto");
@@ -85,5 +85,31 @@ describe(".pptx", () => {
     expect(t.celulas.length).toBe(3);
     expect(t.celulas[0].length).toBe(2);
     expect(mudarTabela(novaTabela(1, 1, 0, 0, 10), true, 0, -1).celulas[0].length).toBe(1);
+  });
+});
+
+describe("formatação por palavra", () => {
+  it("marca, junta e tira trechos", () => {
+    const tx = "Vendas subiram\nmuito";
+    let tr = marcar(tx, undefined, 0, 6, { negrito: true });
+    tr = marcar(tx, tr, 3, 10, { cor: "#ff0000" });
+    expect(tr).toEqual([{ de: 0, ate: 3, negrito: true }, { de: 3, ate: 6, negrito: true, cor: "#ff0000" }, { de: 6, ate: 10, cor: "#ff0000" }]);
+    expect(pedacos(tx, tr)[0].map((p) => p.t)).toEqual(["Ven", "das", " sub", "iram"]);
+    expect(pedacos(tx, tr)[1]).toEqual([{ t: "muito", m: {} }]);
+    expect(tirarMarca(tr, "cor")).toEqual([{ de: 0, ate: 6, negrito: true }]);
+    const e = { ...caixaTexto("livre", 0, 0, 200, 50, tx), trechos: tr };
+    expect(tudoCom(e, 0, 6, "negrito")).toBe(true);
+    expect(tudoCom(e, 0, 7, "negrito")).toBe(false);
+  });
+  it("vai para o .pptx em pedaços e volta igual", async () => {
+    const a = novaApresentacao("claro");
+    const s = novoSlide("branco");
+    s.elementos.push({ ...caixaTexto("livre", 50, 50, 400, 100, "Lucro alto"), id: "t1", trechos: [{ de: 6, ate: 10, negrito: true, cor: "#cc0000" }] });
+    a.slides.push(s);
+    const bytes = await paraPptx(a);
+    const x = await (await JSZip.loadAsync(bytes)).file("ppt/slides/slide2.xml")!.async("string");
+    expect(x).toMatch(/<a:rPr[^>]*b="1"[^>]*>(?:(?!<\/a:r>).)*CC0000(?:(?!<\/a:r>).)*<a:t>alto<\/a:t>/);
+    expect(x).toContain("<a:t>Lucro </a:t>");
+    expect((await dePptx(bytes)).apresentacao).toEqual(a);
   });
 });

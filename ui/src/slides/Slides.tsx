@@ -9,11 +9,11 @@ import { deBase64, nomeDoArquivo, paraBase64, semExtensao, wordApi } from "../wo
 import { lerImagem, slidesApi } from "./api";
 import Apresentar, { type Estado } from "./Apresentar";
 import {
-  ALTURA, LARGURA, LAYOUTS, TEMAS, caixaTexto, dentro, duplicarSlide, moverItem, mudarTabela, novaApresentacao, novaTabela, novoId, novoSlide, tema, tituloDe, trocarLayout,
-  type Animacao, type Apresentacao, type Elemento, type EstiloTexto, type Fonte, type Layout, type Slide, type Tabela, type TipoForma, type Transicao,
+  ALTURA, LARGURA, LAYOUTS, TEMAS, caixaTexto, dentro, duplicarSlide, moverItem, mudarTabela, novaApresentacao, novaTabela, novoId, novoSlide, tema, tirarMarca, tituloDe, trocarLayout, marcar as marcarTrecho, tudoCom,
+  type Animacao, type Marca, type Apresentacao, type Elemento, type EstiloTexto, type Fonte, type Layout, type Slide, type Tabela, type TipoForma, type Transicao,
 } from "./modelo";
 import { dePptx, paraPptx } from "./pptx";
-import Vista from "./Vista";
+import Vista, { selecaoTexto } from "./Vista";
 import "@fontsource/roboto/400.css"; import "@fontsource/roboto/400-italic.css"; import "@fontsource/roboto/700.css"; import "@fontsource/roboto/700-italic.css";
 import "@fontsource/roboto-serif/400.css"; import "@fontsource/roboto-serif/400-italic.css"; import "@fontsource/roboto-serif/700.css"; import "@fontsource/roboto-serif/700-italic.css";
 import "@fontsource/roboto-mono/400.css"; import "@fontsource/roboto-mono/700.css";
@@ -80,7 +80,25 @@ export default function Slides(props: { caminho: string | null }) {
     mudarSlide((s) => ({ ...s, elementos: s.elementos.map((e) => (e.id === id ? dentro(typeof f === "function" ? f(e) : ({ ...e, ...f } as Elemento)) : e)) }), guardar);
   const mudarEstilo = (m: Partial<EstiloTexto>) => {
     const e = elSel();
-    if (e?.tipo === "texto") mudarEl(e.id, { estilo: { ...e.estilo, ...m } } as Partial<Elemento>);
+    if (e?.tipo !== "texto") return;
+    const chaves = Object.keys(m) as (keyof EstiloTexto)[];
+    const deMarca = (k: string): k is keyof Marca => ["negrito", "italico", "sublinhado", "cor"].includes(k);
+    // com um pedaço selecionado na caixa aberta, negrito/itálico/sublinhado/cor valem só para ele
+    const s = editando() === e.id ? selecaoTexto() : null;
+    if (s && s[1] > s[0] && chaves.length === 1 && deMarca(chaves[0]) && m[chaves[0]] != null) {
+      mudarEl(e.id, { trechos: marcarTrecho(e.texto, e.trechos, s[0], s[1], m as Marca) } as Partial<Elemento>);
+      return;
+    }
+    let trechos = e.trechos;
+    for (const k of chaves) if (deMarca(k)) trechos = tirarMarca(trechos, k);
+    mudarEl(e.id, { estilo: { ...e.estilo, ...m }, trechos: trechos?.length ? trechos : undefined } as Partial<Elemento>);
+  };
+  /** Liga ou desliga negrito/itálico/sublinhado no pedaço selecionado (ou na caixa toda). */
+  const alternar = (k: "negrito" | "italico" | "sublinhado") => {
+    const e = elSel();
+    if (e?.tipo !== "texto") return;
+    const s = editando() === e.id ? selecaoTexto() : null;
+    mudarEstilo({ [k]: s && s[1] > s[0] ? !tudoCom(e, s[0], s[1], k) : !e.estilo[k] });
   };
   function desfazer(refazer: boolean) {
     const de = refazer ? futuro : passado, para = refazer ? passado : futuro;
@@ -328,9 +346,9 @@ export default function Slides(props: { caminho: string | null }) {
       if (mod && k === "d") return fazer(() => colarEl(e));
       if (mod && k === "c") return fazer(() => { copiado = structuredClone(e); });
       if (mod && k === "x") return fazer(() => { copiado = structuredClone(e); apagarEl(); });
-      if (mod && k === "b") return fazer(() => mudarEstilo({ negrito: !(e.tipo === "texto" && e.estilo.negrito) }));
-      if (mod && k === "i") return fazer(() => mudarEstilo({ italico: !(e.tipo === "texto" && e.estilo.italico) }));
-      if (mod && k === "u") return fazer(() => mudarEstilo({ sublinhado: !(e.tipo === "texto" && e.estilo.sublinhado) }));
+      if (mod && k === "b") return fazer(() => alternar("negrito"));
+      if (mod && k === "i") return fazer(() => alternar("italico"));
+      if (mod && k === "u") return fazer(() => alternar("sublinhado"));
       const passo = ev.shiftKey ? 10 : 1;
       const d = ({ ArrowLeft: [-passo, 0], ArrowRight: [passo, 0], ArrowUp: [0, -passo], ArrowDown: [0, passo] } as Record<string, number[]>)[ev.key];
       if (d) return fazer(() => mudarEl(e.id, { x: e.x + d[0], y: e.y + d[1] }));
@@ -509,9 +527,9 @@ export default function Slides(props: { caminho: string | null }) {
               <option value="">Fonte do tema</option><option value="Roboto">Roboto</option><option value="Roboto Serif">Roboto Serif</option><option value="Roboto Mono">Roboto Mono</option>
             </select>
             <input class="campo tamanho" type="number" min="6" max="200" aria-label="Tamanho da letra" value={x().estilo.tamanho} onChange={(ev) => mudarEstilo({ tamanho: Math.max(6, Math.min(200, Number(ev.currentTarget.value) || 20)) })} />
-            <B t="N" classe="b" titulo="Negrito (Ctrl+B)" ligado={x().estilo.negrito} fazer={() => mudarEstilo({ negrito: !x().estilo.negrito })} />
-            <B t="I" classe="i" titulo="Itálico (Ctrl+I)" ligado={x().estilo.italico} fazer={() => mudarEstilo({ italico: !x().estilo.italico })} />
-            <B t="S" classe="u" titulo="Sublinhado (Ctrl+U)" ligado={x().estilo.sublinhado} fazer={() => mudarEstilo({ sublinhado: !x().estilo.sublinhado })} />
+            <B t="N" classe="b" titulo="Negrito (Ctrl+B)" ligado={x().estilo.negrito} fazer={() => alternar("negrito")} />
+            <B t="I" classe="i" titulo="Itálico (Ctrl+I)" ligado={x().estilo.italico} fazer={() => alternar("italico")} />
+            <B t="S" classe="u" titulo="Sublinhado (Ctrl+U)" ligado={x().estilo.sublinhado} fazer={() => alternar("sublinhado")} />
             <label class="ferr cor" title="Cor do texto"><span style={{ "border-color": x().estilo.cor ?? t().texto }}>A</span><input type="color" aria-label="Cor do texto" value={x().estilo.cor ?? t().texto} onChange={(ev) => mudarEstilo({ cor: ev.currentTarget.value })} /></label>
             <B t="⇤" titulo="Alinhar à esquerda" ligado={x().estilo.alinhar === "esquerda"} fazer={() => mudarEstilo({ alinhar: "esquerda" })} />
             <B t="↔" titulo="Centralizar" ligado={x().estilo.alinhar === "centro"} fazer={() => mudarEstilo({ alinhar: "centro" })} />
@@ -578,7 +596,8 @@ export default function Slides(props: { caminho: string | null }) {
               <Show when={slide()}>{(s) => (
                 <div class="moldura" style={{ width: `${LARGURA * escala()}px`, height: `${ALTURA * escala()}px` }}>
                   <Vista slide={s()} tema={t()} escala={escala()} dicas editando={editando()}
-                    aoEditar={(tx) => editando() && mudarEl(editando()!, { texto: tx } as Partial<Elemento>, false)}
+                    aoEditar={(tx, tr) => editando() && mudarEl(editando()!, { texto: tx, trechos: tr.length ? tr : undefined } as Partial<Elemento>, false)}
+                    aoAtalho={(k) => alternar(k === "b" ? "negrito" : k === "i" ? "italico" : "sublinhado")}
                     aoApertar={(ev, id) => arrastar(ev, id)} aoDuplo={editar}
                     aoEditarCelula={(l, c, tx) => { const id = editando(); if (id) mudarEl(id, (el) => el.tipo === "tabela" ? { ...el, celulas: el.celulas.map((li, i) => i === l ? li.map((v, j) => (j === c ? tx : v)) : li) } : el, false); }} />
                   <For each={guias().v}>{(x) => <div class="guia v" style={{ left: `${x * escala()}px` }} />}</For>

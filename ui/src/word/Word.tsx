@@ -266,6 +266,15 @@ export default function Word(props: { caminho: string | null }) {
     </button>
   );
   const ch = () => editor!.chain().focus();
+  const pagina = () => { versao(); return (editor?.state.doc.attrs ?? {}) as { cabecalho: string; rodape: string; numeroPagina: boolean }; };
+  const [pedindoPagina, setPedindoPagina] = createSignal(false);
+  const mudarPagina = (v: { cabecalho: string; rodape: string; numeroPagina: boolean }) => {
+    const tr = editor!.state.tr;
+    for (const [k, x] of Object.entries(v)) tr.setDocAttribute(k, x);
+    editor!.view.dispatch(tr);
+  };
+  const entrelinhas = () => { versao(); return String(editor?.getAttributes(editor.isActive("heading") ? "heading" : "paragraph").entrelinhas ?? ""); };
+  const mudarEntrelinhas = (v: string) => ch().updateAttributes("paragraph", { entrelinhas: v ? Number(v) : null }).updateAttributes("heading", { entrelinhas: v ? Number(v) : null }).run();
   const comentarios = () => { versao(); return editor ? comentariosDe(editor.getJSON() as No) : []; };
   const posDoComentario = (id: string) => {
     let de = -1, ate = -1;
@@ -330,6 +339,8 @@ export default function Word(props: { caminho: string | null }) {
           <Botao titulo="Itálico (Ctrl+I)" texto="I" classe="i" ligado={ativo("italic")} fazer={() => ch().toggleItalic().run()} />
           <Botao titulo="Sublinhado (Ctrl+U)" texto="S" classe="u" ligado={ativo("underline")} fazer={() => ch().toggleUnderline().run()} />
           <Botao titulo="Tachado" texto="T" classe="s" ligado={ativo("strike")} fazer={() => ch().toggleStrike().run()} />
+          <Botao titulo="Sobrescrito (Ctrl+.)" texto="x²" ligado={ativo("sobrescrito")} fazer={() => ch().toggleMark("sobrescrito").run()} />
+          <Botao titulo="Subscrito (Ctrl+,)" texto="x₂" ligado={ativo("subscrito")} fazer={() => ch().toggleMark("subscrito").run()} />
           <label class="ferr cor" title="Cor do texto"><span style={{ "border-color": ed()?.getAttributes("textStyle").color || "currentColor" }}>A</span>
             <input type="color" aria-label="Cor do texto" value={ed()?.getAttributes("textStyle").color || "#000000"} onInput={(e) => ch().setColor(e.currentTarget.value).run()} /></label>
           <label class="ferr cor" title="Marca-texto"><I n="marca" />
@@ -339,6 +350,9 @@ export default function Word(props: { caminho: string | null }) {
           <Botao titulo="Centralizar" icone="centro" ligado={alinhado("center")} fazer={() => ch().setTextAlign("center").run()} />
           <Botao titulo="Alinhar à direita" icone="dir" ligado={alinhado("right")} fazer={() => ch().setTextAlign("right").run()} />
           <Botao titulo="Justificar" icone="just" ligado={alinhado("justify")} fazer={() => ch().setTextAlign("justify").run()} />
+          <select class="campo entrelinhas" aria-label="Espaçamento entre linhas" title="Espaçamento entre linhas" value={entrelinhas()} onChange={(e) => mudarEntrelinhas(e.currentTarget.value)}>
+            <option value="">↕ Normal</option><option value="1">↕ 1,0</option><option value="1.15">↕ 1,15</option><option value="1.5">↕ 1,5</option><option value="2">↕ 2,0</option>
+          </select>
           <span class="sep" />
           <Botao titulo="Lista com marcadores" icone="marcadores" ligado={ativo("bulletList")} fazer={() => ch().toggleBulletList().run()} />
           <Botao titulo="Lista numerada" icone="numeros" ligado={ativo("orderedList")} fazer={() => ch().toggleOrderedList().run()} />
@@ -352,6 +366,7 @@ export default function Word(props: { caminho: string | null }) {
           <Botao titulo="Sumário (lista os títulos e se atualiza sozinho)" texto="☰" fazer={() => ch().insertContent({ type: "sumario" }).run()} />
           <Botao titulo={ativo("notaRodape") ? "Mudar a nota de rodapé" : "Nota de rodapé"} texto="¹" ligado={ativo("notaRodape")} fazer={nota} />
           <Botao titulo="Comentário no trecho selecionado" texto="💬" fazer={comentar} />
+          <Botao titulo="Cabeçalho, rodapé e número da página" texto="▤" ligado={!!(pagina().cabecalho || pagina().rodape || pagina().numeroPagina)} fazer={() => setPedindoPagina(true)} />
           <Botao titulo="Limpar formatação" icone="limpar" fazer={() => ch().unsetAllMarks().clearNodes().run()} />
           <Show when={ativo("table")}>
             <span class="sep" />
@@ -372,7 +387,14 @@ export default function Word(props: { caminho: string | null }) {
       <div class="mesa" classList={{ escondida: !aberto() }}>
         <div class="escala" style={{ height: `${(paginas() * PASSO - A4.vao) * zoom() / 100 + 48}px` }}>
           <div class="folhas" style={{ transform: `scale(${zoom() / 100})`, width: `${A4.largura}px`, height: `${paginas() * PASSO - A4.vao}px` }}>
-            <For each={Array.from({ length: paginas() }, (_, i) => i)}>{(i) => <div class="folha" style={{ top: `${i * PASSO}px`, height: `${A4.altura}px` }} />}</For>
+            <For each={Array.from({ length: paginas() }, (_, i) => i)}>{(i) => (
+              <div class="folha" style={{ top: `${i * PASSO}px`, height: `${A4.altura}px` }}>
+                <Show when={pagina().cabecalho}><div class="cab-folha" style={{ top: `${A4.margem * 0.4}px`, left: `${A4.margem}px`, right: `${A4.margem}px` }}>{pagina().cabecalho}</div></Show>
+                <Show when={pagina().rodape || pagina().numeroPagina}>
+                  <div class="rod-folha" style={{ bottom: `${A4.margem * 0.4}px`, left: `${A4.margem}px`, right: `${A4.margem}px` }}>{[pagina().rodape, pagina().numeroPagina ? String(i + 1) : ""].filter(Boolean).join("  ·  ")}</div>
+                </Show>
+              </div>
+            )}</For>
             <div class="editor-word" ref={caixa} style={{ padding: `${A4.margem}px`, "min-height": `${A4.altura}px` }} />
           </div>
         </div>
@@ -406,6 +428,7 @@ export default function Word(props: { caminho: string | null }) {
         </aside>
       </Show>
       <Show when={pedindo()}>{(p) => <PedirTexto {...p()} fechar={() => setPedindo(null)} />}</Show>
+      <Show when={pedindoPagina()}><PedirPagina inicial={pagina()} fechar={() => setPedindoPagina(false)} aplicar={(v) => { setPedindoPagina(false); mudarPagina(v); }} /></Show>
       <Show when={pedindoLink()}>
         <PedirLink inicial={editor?.getAttributes("link").href ?? ""} fechar={() => setPedindoLink(false)}
           aplicar={(url) => { setPedindoLink(false); url ? ch().extendMarkRange("link").setLink({ href: /^[a-z]+:/i.test(url) ? url : `https://${url}` }).run() : ch().extendMarkRange("link").unsetLink().run(); }} />
@@ -449,6 +472,28 @@ function Inicio(props: {
         </ul>
       </Show>
     </div>
+  );
+}
+
+function PedirPagina(props: { inicial: { cabecalho: string; rodape: string; numeroPagina: boolean }; aplicar: (v: { cabecalho: string; rodape: string; numeroPagina: boolean }) => void; fechar: () => void }) {
+  let dlg: HTMLDialogElement | undefined;
+  const [cab, setCab] = createSignal(props.inicial.cabecalho ?? "");
+  const [rod, setRod] = createSignal(props.inicial.rodape ?? "");
+  const [num, setNum] = createSignal(!!props.inicial.numeroPagina);
+  onMount(() => dlg?.showModal());
+  const ok = () => { dlg?.close(); props.aplicar({ cabecalho: cab().trim(), rodape: rod().trim(), numeroPagina: num() }); };
+  return (
+    <dialog ref={dlg} class="dlg-word card" onCancel={(e) => { e.preventDefault(); dlg?.close(); props.fechar(); }}>
+      <h2>Cabeçalho e rodapé</h2>
+      <p class="dica">Aparecem em todas as folhas, no PDF e no .docx.</p>
+      <label class="campo-rotulo">Cabeçalho<input class="campo" aria-label="Cabeçalho" value={cab()} onInput={(e) => setCab(e.currentTarget.value)} ref={(el) => setTimeout(() => el.focus())} onKeyDown={(e) => e.key === "Enter" && ok()} /></label>
+      <label class="campo-rotulo">Rodapé<input class="campo" aria-label="Rodapé" value={rod()} onInput={(e) => setRod(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && ok()} /></label>
+      <label class="marcar"><input type="checkbox" aria-label="Número da página" checked={num()} onChange={(e) => setNum(e.currentTarget.checked)} /> Número da página no rodapé</label>
+      <footer>
+        <button class="botao fantasma" onClick={() => { dlg?.close(); props.fechar(); }}>Cancelar</button>
+        <button class="botao primario" onClick={ok}>Aplicar</button>
+      </footer>
+    </dialog>
   );
 }
 

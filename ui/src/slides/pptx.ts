@@ -2,8 +2,8 @@
 import PptxGenJS from "pptxgenjs";
 import JSZip from "jszip";
 import {
-  ALTURA, LARGURA, caixaTexto, corTexto, estiloPadrao, fonteTexto, novoId, tema, tituloDe,
-  type Apresentacao, type Elemento, type Fonte, type Layout, type Papel, type Slide, type Texto, type TipoForma, type Transicao,
+  ALTURA, LARGURA, caixaTexto, corTexto, estiloPadrao, fonteTexto, juntar, novoId, pedacos, porLetra, tema, tituloDe,
+  type Marca, type Trecho, type Apresentacao, type Elemento, type Fonte, type Layout, type Papel, type Slide, type Texto, type TipoForma, type Transicao,
 } from "./modelo";
 
 export const PARTE_FIEL = "openslides/apresentacao.json";
@@ -79,9 +79,23 @@ export async function paraPptx(a: Apresentacao): Promise<Uint8Array> {
       const pos = { x: e.x * POL, y: e.y * POL, w: Math.max(e.w, 1) * POL, h: Math.max(e.h, 0) * POL, objectName: `os-${e.id}`, rotate: e.giro || undefined };
       if (e.tipo === "texto") {
         if (!e.texto.trim()) continue; // caixa vazia do layout só aparece na edição
-        const linhas = e.texto.split("\n");
+        const linhas = pedacos(e.texto, e.trechos);
         sl.addText(
-          linhas.map((l, i) => ({ text: l, options: { breakLine: i < linhas.length - 1, bullet: e.estilo.marcadores && !!l.trim() ? { indent: 18 } : false } })) as any,
+          linhas.flatMap((l, i) => {
+            const partes = l.length ? l : [{ t: "", m: {} as Marca }];
+            const marcador = e.estilo.marcadores && l.some((x) => !!x.t.trim()) ? { indent: 18 } : false;
+            return partes.map((x, j) => ({
+              text: x.t,
+              options: {
+                breakLine: j === partes.length - 1 && i < linhas.length - 1,
+                ...(j === 0 ? { bullet: marcador } : {}),
+                ...(x.m.negrito !== undefined ? { bold: x.m.negrito } : {}),
+                ...(x.m.italico !== undefined ? { italic: x.m.italico } : {}),
+                ...(x.m.sublinhado !== undefined ? { underline: { style: x.m.sublinhado ? "sng" : "none" } } : {}),
+                ...(x.m.cor ? { color: hex(x.m.cor) } : {}),
+              },
+            }));
+          }) as any,
           {
             ...pos, margin: 5, fontFace: fonteTexto(e, t), fontSize: e.estilo.tamanho, color: hex(corTexto(e, t)),
             bold: e.estilo.negrito, italic: e.estilo.italico, underline: e.estilo.sublinhado ? { style: "sng" } : undefined,
@@ -201,13 +215,20 @@ function textoDe(sp: Element, papel: Papel, caixa: Caixa, ctx: Contexto): Texto 
   if (!corpo) return null;
   const ps = filhos(corpo, "a:p");
   const linhas: string[] = [];
+  const runs: { de: number; ate: number; rpr: Element | null }[] = [];
+  let pos = 0;
   let primeiro: Element | null = null, algn: string | null = null, marcadores = papel === "corpo", temMarca = false, semMarca = false;
   for (const p of ps) {
     let l = "";
     for (const c of [...p.children]) {
-      if (c.tagName === "a:r" || c.tagName === "a:fld") { l += filho(c, "a:t")?.textContent ?? ""; primeiro ??= filho(c, "a:rPr"); }
-      else if (c.tagName === "a:br") l += "\n";
+      if (c.tagName === "a:r" || c.tagName === "a:fld") {
+        const tx = filho(c, "a:t")?.textContent ?? "";
+        if (tx) runs.push({ de: pos + l.length, ate: pos + l.length + tx.length, rpr: filho(c, "a:rPr") });
+        l += tx;
+        primeiro ??= filho(c, "a:rPr");
+      } else if (c.tagName === "a:br") l += "\n";
     }
+    pos += l.length + 1;
     const ppr = filho(p, "a:pPr");
     algn ??= ppr?.getAttribute("algn") ?? null;
     if (filho(ppr, "a:buChar") || filho(ppr, "a:buAutoNum")) temMarca = true;
@@ -230,6 +251,21 @@ function textoDe(sp: Element, papel: Papel, caixa: Caixa, ctx: Contexto): Texto 
     vertical: ancora === "ctr" ? "meio" : ancora === "b" ? "base" : papel === "titulo" ? "meio" : "topo",
     marcadores,
   });
+  // pedaços com formatação diferente da caixa
+  const sim = (r: Element | null, a: string) => { const v = r?.getAttribute(a); return v == null ? undefined : a === "u" ? v !== "none" : v === "1" || v === "true"; };
+  const tr: Trecho[] = [];
+  for (const r of runs) {
+    if (r.ate > texto.length) continue;
+    const m: Trecho = { de: r.de, ate: r.ate };
+    const b = sim(r.rpr, "b"), i = sim(r.rpr, "i"), u = sim(r.rpr, "u"), c = cor(r.rpr, ctx);
+    if (b !== undefined && b !== e.estilo.negrito) m.negrito = b;
+    if (i !== undefined && i !== e.estilo.italico) m.italico = i;
+    if (u !== undefined && u !== e.estilo.sublinhado) m.sublinhado = u;
+    if (c && c !== e.estilo.cor) m.cor = c;
+    if (Object.keys(m).length > 2) tr.push(m);
+  }
+  const juntos = juntar(porLetra(texto.length, tr));
+  if (juntos.length) e.trechos = juntos;
   return e;
 }
 

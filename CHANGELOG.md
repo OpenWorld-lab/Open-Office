@@ -114,3 +114,10 @@
 - **Excel:** classificar (com cabeçalho detectado sozinho), formatação condicional (6 tipos de regra) e congelar painéis. **Filtro ficou para a próxima rodada:** a grade supõe linhas da mesma altura, e esconder linhas pede refazer o desenho dela.
 - **Slides:** girar caixas, guias de alinhamento com encaixe e tabelas. A formatação ainda é por caixa, não por palavra; fica para a próxima rodada.
 - **Pasta de trabalho:** o código saiu de uma pasta temporária, que o Windows limpou no meio do trabalho, para uma pasta permanente.
+
+## 2026-12-16 — Rodada 2: filtro, formatação por palavra e página no Word (v0.7.0)
+
+- **Excel — filtro:** a grade deixou de supor que toda linha está na conta "número × altura" e ganhou um mapa de linhas que pula as escondidas. A altura de cada linha continua a mesma; linhas de alturas diferentes ficam para outra rodada.
+- **Slides — formatação por palavra:** o texto continua sendo um texto simples com o estilo da caixa, mais uma lista de trechos com formatação própria. Assim os arquivos antigos abrem iguais, e o PDF e o .pptx só precisam dividir o texto em pedaços. O editor virou contenteditable; colar entra como texto simples, para não trazer formatação estranha de fora.
+- **Word:** cabeçalho, rodapé e número da página valem para o documento inteiro (sem primeira página diferente, por enquanto). Espaçamento entre linhas por parágrafo. Sobrescrito e subscrito.
+- **v0.6.0:** publicada para Windows e Linux; o Mac ficou sem compilar porque o GitHub não tinha máquina Mac livre no dia.

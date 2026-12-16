@@ -225,6 +225,21 @@ try {
   ok("Word põe sumário com os títulos", (await word.locator(".texto-doc .sumario-item").count()) >= 1);
   ok("nota de rodapé numerada", (await word.locator(".texto-doc .nota-rodape").count()) === 1);
   ok("comentário aparece no painel", (await word.locator(".painel-comentarios .comentario-card").innerText().catch(() => "")).includes("Revisar este trecho"));
+  // cabeçalho, rodapé com número e sobrescrito
+  await word.click("button[aria-label^='Cabeçalho, rodapé']");
+  await word.waitForSelector("dialog.dlg-word[open] input[aria-label='Cabeçalho']");
+  await word.fill("input[aria-label='Cabeçalho']", "Relatório interno");
+  await word.check("input[aria-label='Número da página']");
+  await word.click("dialog.dlg-word[open] button:has-text('Aplicar')");
+  await esperar(300);
+  ok("cabeçalho e número em todas as folhas", (await word.locator(".cab-folha").first().innerText().catch(() => "")) === "Relatório interno" && (await word.locator(".rod-folha").first().innerText().catch(() => "")) === "1");
+  await word.click(".texto-doc p >> nth=-1");
+  await word.keyboard.press("End");
+  await word.keyboard.type(" m2");
+  await word.keyboard.press("Shift+ArrowLeft");
+  await word.click("button[aria-label^='Sobrescrito']");
+  await esperar(200);
+  ok("sobrescrito no trecho", (await word.locator(".texto-doc sup:not(.nota-rodape)").first().innerText().catch(() => "")) === "2");
   await launcher.evaluate(() => window.dispatchEvent(new Event("focus")));
   await esperar(800);
   ok("recentes do launcher mostram o documento", (await launcher.locator(".recentes").innerText().catch(() => "")).includes("anotações"));
@@ -292,6 +307,23 @@ try {
   await excel.evaluate((c) => window.__TAURI_INTERNALS__.invoke("excel_salvar_como", { caminho: c, aba: 0 }), xlsx2);
   const folha2 = await (await JSZip.loadAsync(readFileSync(xlsx2))).file("xl/worksheets/sheet1.xml").async("string");
   ok("o .xlsx leva a regra e o painel congelado", folha2.includes("<conditionalFormatting") && folha2.includes('state="frozen"'));
+  // filtro
+  await irPara("A1");
+  await excel.click("button[aria-label^='Filtro']");
+  await esperar(400);
+  await excel.locator("button[aria-label='Filtrar coluna A']").last().click();
+  await excel.waitForSelector(".menu-filtro label:has-text('Bia')");
+  await excel.click(".menu-filtro label:has-text('Bia') input");
+  await excel.click(".menu-filtro button:has-text('OK')");
+  await esperar(500);
+  ok("filtro esconde a linha desmarcada", (await excel.locator(".cel[data-ref='A2']").count()) === 0 && (await cel("A3")) === "Ana" && (await excel.locator(".cab-lin:has-text('3')").count()) >= 1);
+  const xlsx3 = join(home, "vendas3.xlsx");
+  await excel.evaluate((c) => window.__TAURI_INTERNALS__.invoke("excel_salvar_como", { caminho: c, aba: 0 }), xlsx3);
+  const folha3 = await (await JSZip.loadAsync(readFileSync(xlsx3))).file("xl/worksheets/sheet1.xml").async("string");
+  ok("o .xlsx leva o filtro e a linha escondida", folha3.includes("<autoFilter") && /<row r="2"[^>]*hidden="1"/.test(folha3));
+  await excel.click("button[aria-label^='Tirar o filtro']");
+  await esperar(400);
+  ok("tirar o filtro mostra tudo de novo", (await cel("A2")) === "Bia");
 
   // 7. Open Slides: abrir .pptx de outro programa, editar, salvar sozinho, rascunho, PDF e apresentar
   const pptFora = join(home, "Reunião.pptx");
@@ -325,7 +357,13 @@ try {
   await slides.waitForSelector(".palco-edicao .el-texto");
   await slides.locator(".palco-edicao .el-texto").first().dblclick();
   await slides.keyboard.type("Apresentação nova");
+  for (let i = 0; i < 4; i++) await slides.keyboard.press("Shift+ArrowLeft");
+  await slides.keyboard.press("Control+i");
+  await esperar(200);
   await slides.keyboard.press("Escape");
+  await esperar(200);
+  const pedaco = slides.locator(".palco-edicao .el-texto span").first();
+  ok("Slides põe itálico só na palavra escolhida", (await pedaco.innerText().catch(() => "")) === "nova" && (await pedaco.evaluate((s) => getComputedStyle(s).fontStyle).catch(() => "")) === "italic" && (await slides.locator(".palco-edicao .el-texto").first().innerText()).includes("Apresentação nova"));
   await slides.selectOption("select[aria-label='Novo slide']", "conteudo");
   await slides.selectOption("select[aria-label='Inserir forma']", "retangulo");
   await slides.selectOption("select[aria-label='Animação']", "esmaecer");

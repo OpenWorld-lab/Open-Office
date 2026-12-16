@@ -1,5 +1,45 @@
-import { For, Show, createMemo } from "solid-js";
-import { ALTURA, LARGURA, corTexto, fonteTexto, type Elemento, type Fonte, type Slide, type Tabela, type Tema, type Texto } from "./modelo";
+import { For, Show, createEffect, createMemo, on, onCleanup, onMount } from "solid-js";
+import { ALTURA, LARGURA, corTexto, fonteTexto, pedacos, type Elemento, type Fonte, type Slide, type Tabela, type Tema, type Texto, type Trecho } from "./modelo";
+import { cssMarca, htmlEditor, lerEditor, selecaoEm, selecionar } from "./rico";
+
+// seleção do editor de texto aberto (fica guardada quando o foco vai para a barra)
+let editorAtivo: HTMLDivElement | null = null;
+let ultimaSel: [number, number] | null = null;
+if (typeof document !== "undefined") document.addEventListener("selectionchange", () => {
+  if (editorAtivo && document.activeElement === editorAtivo) ultimaSel = selecaoEm(editorAtivo);
+});
+/** Pedaço selecionado na caixa de texto que está sendo editada. */
+export const selecaoTexto = (): [number, number] | null => (editorAtivo ? ultimaSel : null);
+
+function EditorTexto(props: { el: Texto; tema: Tema; aoEditar?: (texto: string, trechos: Trecho[]) => void; aoAtalho?: (tecla: string) => void }) {
+  let div!: HTMLDivElement;
+  let ultimo: { texto: string; trechos: Trecho[] } | null = null;
+  const desenhar = (sel: [number, number] | null) => {
+    div.innerHTML = htmlEditor(props.el.texto, props.el.trechos, props.el.estilo.marcadores);
+    if (sel) selecionar(div, sel[0], sel[1]);
+  };
+  onMount(() => {
+    editorAtivo = div;
+    ultimaSel = null;
+    desenhar(null);
+    queueMicrotask(() => { div.focus(); selecionar(div, props.el.texto.length, props.el.texto.length); ultimaSel = [props.el.texto.length, props.el.texto.length]; });
+  });
+  onCleanup(() => { if (editorAtivo === div) { editorAtivo = null; ultimaSel = null; } });
+  // mudança que não veio da digitação (negrito num pedaço, desfazer…): redesenha e mantém a seleção
+  createEffect(on(() => [props.el.texto, props.el.trechos, props.el.estilo.marcadores] as const, ([tx, tr]) => {
+    if (ultimo && ultimo.texto === tx && ultimo.trechos === tr) return;
+    const s = ultimaSel;
+    desenhar(s);
+    if (s) div.focus();
+  }, { defer: true }));
+  return (
+    <div ref={div} class="texto-el editor-texto" contentEditable style={estiloTexto(props.el, props.tema)} spellcheck={true} role="textbox" aria-multiline="true" aria-label="Texto da caixa"
+      onInput={() => { const r = lerEditor(div); ultimo = r; props.aoEditar?.(r.texto, r.trechos); }}
+      onPaste={(ev) => { ev.preventDefault(); document.execCommand("insertText", false, ev.clipboardData?.getData("text/plain") ?? ""); }}
+      onKeyDown={(ev) => { const k = ev.key.toLowerCase(); if ((ev.ctrlKey || ev.metaKey) && ["b", "i", "u"].includes(k)) { ev.preventDefault(); ev.stopPropagation(); props.aoAtalho?.(k); } }}
+      onMouseDown={(ev) => ev.stopPropagation()} />
+  );
+}
 
 export const CSS_FONTE: Record<Fonte, string> = { Roboto: "Roboto, sans-serif", "Roboto Serif": "'Roboto Serif', serif", "Roboto Mono": "'Roboto Mono', monospace" };
 const PT = 4 / 3;
@@ -74,7 +114,8 @@ export default function Vista(props: {
   escondidos?: Set<string>;
   animar?: boolean;
   editando?: string | null;
-  aoEditar?: (texto: string) => void;
+  aoEditar?: (texto: string, trechos: Trecho[]) => void;
+  aoAtalho?: (tecla: string) => void;
   aoApertar?: (ev: MouseEvent, id: string) => void;
   aoDuplo?: (id: string) => void;
   aoEditarCelula?: (l: number, c: number, texto: string) => void;
@@ -101,15 +142,15 @@ export default function Vista(props: {
                       <Show when={props.editando === id} fallback={
                         <div class="texto-el" style={estiloTexto(el, props.tema)} classList={{ dica: !el.texto && !!props.dicas }}>
                           <Show when={el.texto || !props.dicas} fallback={<div class="linha">{DICA[el.papel]}</div>}>
-                            <For each={el.texto.split("\n")}>
-                              {(l) => <div class="linha" classList={{ marcador: el.estilo.marcadores && !!l.trim() }}>{l || "\u00a0"}</div>}
+                            <For each={pedacos(el.texto, el.trechos)}>
+                              {(l) => <div class="linha" classList={{ marcador: el.estilo.marcadores && l.some((p) => !!p.t.trim()) }}>
+                                {l.length ? <For each={l}>{(p) => (Object.keys(p.m).length ? <span style={cssMarca(p.m)}>{p.t}</span> : p.t)}</For> : "\u00a0"}
+                              </div>}
                             </For>
                           </Show>
                         </div>
                       }>
-                        <textarea class="texto-el editor-texto" style={estiloTexto(el, props.tema)} value={el.texto} spellcheck={true}
-                          ref={(t) => queueMicrotask(() => { t.focus(); t.setSelectionRange(t.value.length, t.value.length); })}
-                          onInput={(ev) => props.aoEditar?.(ev.currentTarget.value)} onMouseDown={(ev) => ev.stopPropagation()} />
+                        <EditorTexto el={el} tema={props.tema} aoEditar={props.aoEditar} aoAtalho={props.aoAtalho} />
                       </Show>
                     );
                   })()}

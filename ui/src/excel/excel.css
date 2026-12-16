@@ -95,3 +95,14 @@
 .lista-regras li { display: flex; align-items: center; gap: 8px; }
 .lista-regras li span:nth-child(2) { flex: 1; }
 .amostra-regra { padding: 1px 6px; border: 1px solid var(--border); border-radius: 4px; font-weight: 600; }
+
+/* filtro */
+.botao-filtro { position: absolute; z-index: 3; width: 17px; height: 17px; padding: 0; border: 1px solid #c3c7cc; border-radius: 3px; background: #fff; color: #444; font-size: 11px; line-height: 15px; cursor: pointer; }
+.botao-filtro:hover { border-color: #888; }
+.botao-filtro.ligado { border-color: #1e7a46; background: #1e7a46; color: #fff; }
+.menu-filtro { position: fixed; z-index: 40; width: 240px; padding: 10px; display: grid; gap: 8px; }
+.valores-filtro { max-height: 240px; overflow-y: auto; display: grid; gap: 2px; padding: 4px 2px; border: 1px solid var(--border); border-radius: 6px; }
+.valores-filtro label { display: flex; align-items: center; gap: 6px; padding: 2px 4px; font-size: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.valores-filtro label:hover { background: var(--hover, #f1f3f5); }
+.valores-filtro .todos { font-weight: 600; }
+.menu-filtro footer { display: flex; justify-content: space-between; gap: 8px; }

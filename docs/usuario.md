@@ -98,6 +98,9 @@ Para os lembretes chegarem com as janelas fechadas, deixe ligada a opção "Cont
 - **Sumário:** ☰ põe um sumário com os títulos do documento, que se atualiza sozinho.
 - **Nota de rodapé:** ¹ põe uma nota no ponto do cursor. Com a nota selecionada, o mesmo botão muda o texto dela.
 - **Comentário:** selecione um trecho e clique em 💬. Os comentários ficam no painel à direita; **Resolver** tira o comentário.
+- **Cabeçalho e rodapé:** ▤ abre a janela para escrever o cabeçalho e o rodapé e ligar o número da página. Eles aparecem em todas as folhas.
+- **Espaçamento entre linhas:** a lista **↕** muda o espaço entre as linhas do parágrafo.
+- **Sobrescrito e subscrito:** **x²** (Ctrl+.) e **x₂** (Ctrl+,), para coisas como m² e H₂O.
 ## Open Excel
 
 ![Open Excel com um orçamento e um gráfico](imagens/excel.png)
@@ -116,6 +119,7 @@ Para os lembretes chegarem com as janelas fechadas, deixe ligada a opção "Cont
 - **Classificar:** clique numa célula da coluna e use **A↓Z** ou **Z↓A**. O bloco de dados inteiro é classificado e a linha de títulos fica parada.
 - **Realçar células:** selecione as células e clique em **◐**: escolha a regra (maior que, menor que, entre, igual a, texto que contém ou valores repetidos) e a cor.
 - **Congelar:** **Congelar…** deixa a primeira linha, a primeira coluna ou tudo acima e à esquerda da célula parado enquanto você rola.
+- **Filtro:** clique numa célula do bloco e em **▽**. Cada título ganha um **▾**: desmarque o que não quer ver e clique em **OK**. **Limpar filtro** mostra a coluna inteira de novo; **▽** tira o filtro.
 ## Open Slides
 
 ![Open Slides](imagens/slides.png)
@@ -127,7 +131,7 @@ O Open Slides trabalha direto com arquivos `.pptx` no seu computador.
 - **Arquivo de outro programa:** textos, imagens, formas e anotações entram; uma faixa avisa o que ficou de fora. Na primeira vez que salvar, o original fica guardado ao lado, como `Nome (original).pptx`.
 - **Slides:** **+ Slide** escolhe o layout (título, título e conteúdo, duas colunas, seção, só título, em branco). Na lista à esquerda, arraste para mudar a ordem; ⧉ duplica e a lixeira apaga.
 - **Caixas:** clique para selecionar, arraste para mover e puxe os quadradinhos para mudar o tamanho (com Shift a imagem mantém a proporção). Clique duas vezes num texto para escrever. **T** cria uma caixa de texto, **▣** põe uma imagem (ou cole com Ctrl+V) e **Forma** desenha retângulo, elipse, seta ou linha.
-- **Girar:** arraste a bolinha acima da caixa selecionada (com Shift, de 15 em 15 graus) ou escreva os graus no campo ⟳.
+- **Formatar uma palavra só:** com a caixa aberta, selecione as palavras e use N, I, S ou a cor (ou Ctrl+B, Ctrl+I, Ctrl+U). Sem nada selecionado, vale para a caixa toda.- **Girar:** arraste a bolinha acima da caixa selecionada (com Shift, de 15 em 15 graus) ou escreva os graus no campo ⟳.
 - **Guias:** ao arrastar, a caixa encaixa no centro e nas bordas do slide e das outras caixas; segure Alt para soltar livre.
 - **Tabelas:** **Tabela** escolhe o tamanho. Clique duas vezes para escrever nas células; a barra ganha botões para pôr ou tirar linhas e colunas e ligar o cabeçalho.- **Formatação:** vale para a caixa inteira: fonte, tamanho, negrito, itálico, sublinhado, cor, alinhamento, marcadores e fundo.
 - **Tema e fundo:** sem nada selecionado, a barra troca o layout do slide, o tema da apresentação, a cor de fundo do slide e a transição.

@@ -36,3 +36,11 @@ Planilhas em arquivos `.xlsx` e `.csv` no computador, com motor de fórmulas pr�
 - **Realçar células (formatação condicional):** regras por aba sobre uma área: maior que, menor que, entre, igual a, texto que contém, valores repetidos. Cada regra tem cor de fundo e de texto; a primeira que bate ganha. Vão para o `.xlsx` como formatação condicional de verdade.
 - **Congelar painéis:** primeira linha, primeira coluna ou acima e à esquerda da célula ativa. Vai para o `.xlsx` como painel congelado.
 - Regras e painéis congelados de arquivos de outros programas ainda não são lidos (só os do próprio Open Excel, pela cópia exata).
+
+## Filtro (v0.7)
+
+- **Filtro:** liga num bloco com títulos na primeira linha (uma célula só vale o bloco em volta). Cada título ganha um ▾ com a lista dos valores diferentes da coluna (com busca e "(Vazias)"). As linhas desmarcadas somem da grade, e o número delas pula.
+- Mais de uma coluna filtrada: a linha só aparece se passar em todas. **▽** de novo tira o filtro.
+- A grade agora desenha as linhas pela posição real (pulando as escondidas). As setas, o Enter e o clique também pulam as escondidas.
+- No `.xlsx` vira `autoFilter` com a lista de valores de cada coluna, e as linhas escondidas vão marcadas como escondidas.
+- O filtro não acompanha linhas inseridas ou apagadas acima dele; fica para depois.

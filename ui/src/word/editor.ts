@@ -2,6 +2,7 @@
 import { Editor, Extension, Mark, Node } from "@tiptap/core";
 import { titulosDe, type No } from "./converter";
 import StarterKit from "@tiptap/starter-kit";
+import Document from "@tiptap/extension-document";
 import { Color, FontFamily, FontSize, TextStyle } from "@tiptap/extension-text-style";
 import Highlight from "@tiptap/extension-highlight";
 import TextAlign from "@tiptap/extension-text-align";
@@ -77,6 +78,42 @@ export const NotaRodape = Node.create({
   addAttributes: () => ({ texto: { default: "" } }),
   parseHTML: () => [{ tag: "sup[data-nota]", getAttrs: (el) => ({ texto: (el as HTMLElement).getAttribute("data-nota") ?? "" }) }],
   renderHTML: ({ HTMLAttributes }) => ["sup", { "data-nota": HTMLAttributes.texto, class: "nota-rodape", title: HTMLAttributes.texto }],
+});
+
+/** O documento guarda cabeçalho, rodapé e número de página (valem para todas as folhas). */
+export const Documento = Document.extend({
+  addAttributes: () => ({ cabecalho: { default: "" }, rodape: { default: "" }, numeroPagina: { default: false } }),
+});
+
+/** Espaçamento entre linhas do parágrafo (1, 1,15, 1,5, 2). */
+export const Entrelinhas = Extension.create({
+  name: "entrelinhas",
+  addGlobalAttributes: () => [{
+    types: ["paragraph", "heading"],
+    attributes: {
+      entrelinhas: {
+        default: null,
+        parseHTML: (el) => { const v = parseFloat((el as HTMLElement).style.lineHeight); return v >= 1 && v <= 3 ? v : null; },
+        renderHTML: (a) => (a.entrelinhas ? { style: `line-height: ${a.entrelinhas}` } : {}),
+      },
+    },
+  }],
+});
+
+export const Sobrescrito = Mark.create({
+  name: "sobrescrito",
+  excludes: "subscrito",
+  parseHTML: () => [{ tag: "sup", getAttrs: (el) => ((el as HTMLElement).hasAttribute("data-nota") ? false : null) }],
+  renderHTML: () => ["sup", 0],
+  addKeyboardShortcuts() { return { "Mod-.": () => this.editor.commands.toggleMark(this.name) }; },
+});
+
+export const Subscrito = Mark.create({
+  name: "subscrito",
+  excludes: "sobrescrito",
+  parseHTML: () => [{ tag: "sub" }],
+  renderHTML: () => ["sub", 0],
+  addKeyboardShortcuts() { return { "Mod-,": () => this.editor.commands.toggleMark(this.name) }; },
 });
 
 /** Comentário preso a um trecho do texto. */
@@ -207,7 +244,8 @@ export function criarEditor(el: HTMLElement, opcoes: { aoMudar: () => void; aoPa
   return new Editor({
     element: el,
     extensions: [
-      StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false, autolink: true }, codeBlock: false }),
+      Documento, Entrelinhas, Sobrescrito, Subscrito,
+      StarterKit.configure({ document: false, heading: { levels: [1, 2, 3] }, link: { openOnClick: false, autolink: true }, codeBlock: false }),
       TextStyle, Color, FontFamily, FontSize,
       Highlight.configure({ multicolor: true }),
       TextAlign.configure({ types: ["heading", "paragraph"] }),

@@ -1,7 +1,7 @@
 // Converte o documento do editor (JSON do TipTap) para .docx, .md e PDF, e lê .docx (specs/013).
 import JSZip from "jszip";
 import {
-  AlignmentType, CommentRangeEnd, CommentRangeStart, CommentReference, Document, ExternalHyperlink, FootnoteReferenceRun, HeadingLevel, ImageRun, LevelFormat, Packer, PageBreak, Paragraph,
+  AlignmentType, CommentRangeEnd, CommentRangeStart, CommentReference, Document, ExternalHyperlink, Footer, FootnoteReferenceRun, Header, PageNumber, HeadingLevel, ImageRun, LevelFormat, Packer, PageBreak, Paragraph,
   ShadingType, Table, TableCell, TableRow, TextRun, WidthType, type ParagraphChild,
 } from "docx";
 import { LARGURA_UTIL } from "./pagina";
@@ -66,6 +66,23 @@ type Extras = { notas: string[]; comentarios: Map<string, { n: number; texto: st
 let extras: Extras = { notas: [], comentarios: new Map(), titulos: [] };
 const comecarExtras = (doc: No) => { extras = { notas: [], comentarios: new Map(), titulos: titulosDe(doc) }; };
 
+/** Espaçamento entre linhas no .docx (240 = simples). */
+const entre = (n: No) => (n.attrs?.entrelinhas ? { line: Math.round(240 * n.attrs.entrelinhas) } : {});
+
+/** Cabeçalho e rodapé do .docx, com o número da página se pedido. */
+function cabecalhoRodape(doc: No) {
+  const a = doc.attrs ?? {};
+  const out: Record<string, unknown> = {};
+  if (a.cabecalho) out.headers = { default: new Header({ children: [new Paragraph({ children: [new TextRun({ text: a.cabecalho, color: "666666", size: 18 })], alignment: AlignmentType.CENTER })] }) };
+  if (a.rodape || a.numeroPagina) {
+    const filhos: ParagraphChild[] = [];
+    if (a.rodape) filhos.push(new TextRun({ text: a.rodape + (a.numeroPagina ? "  ·  " : ""), color: "666666", size: 18 }));
+    if (a.numeroPagina) filhos.push(new TextRun({ children: [PageNumber.CURRENT], color: "666666", size: 18 }));
+    out.footers = { default: new Footer({ children: [new Paragraph({ children: filhos, alignment: AlignmentType.CENTER })] }) };
+  }
+  return out;
+}
+
 // ---------- imagens ----------
 
 export type Medida = { largura: number; altura: number };
@@ -122,6 +139,8 @@ function runsDocx(nos: No[] | undefined, imagens: Map<string, Medida>, base: { i
       italics: !!marca(n, "italic") || base.italico || undefined,
       underline: marca(n, "underline") || marca(n, "link") ? {} : undefined,
       strike: !!marca(n, "strike") || undefined,
+      superScript: !!marca(n, "sobrescrito") || undefined,
+      subScript: !!marca(n, "subscrito") || undefined,
       color: hex(s.color) ?? (marca(n, "link") ? "1A56DB" : undefined),
       shading: realce ? { type: ShadingType.CLEAR, fill: hex(realce.attrs?.color) ?? "FFF59D", color: "auto" } : undefined,
       font: s.fontFamily || (marca(n, "code") ? "Roboto Mono" : undefined),
@@ -150,11 +169,11 @@ function blocosDocx(nos: No[] | undefined, imagens: Map<string, Medida>, nivel =
     const alinhamento = ALINHAMENTO[n.attrs?.textAlign ?? ""];
     switch (n.type) {
       case "paragraph":
-        saida.push(new Paragraph({ children: runsDocx(n.content, imagens), alignment: alinhamento, spacing: { after: 120 } }));
+        saida.push(new Paragraph({ children: runsDocx(n.content, imagens), alignment: alinhamento, spacing: { after: 120, ...entre(n) } }));
         break;
       case "heading": {
         const h = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3][Math.min(2, (n.attrs?.level ?? 1) - 1)];
-        saida.push(new Paragraph({ heading: h, children: runsDocx(n.content, imagens), alignment: alinhamento }));
+        saida.push(new Paragraph({ heading: h, children: runsDocx(n.content, imagens), alignment: alinhamento, ...(n.attrs?.entrelinhas ? { spacing: entre(n) } : {}) }));
         break;
       }
       case "blockquote":
@@ -239,6 +258,7 @@ export async function paraDocx(doc: No, titulo: string, medir: (src: string) => 
     comments: { children: [...extras.comentarios.values()].map((c) => ({ id: c.n, author: "Open Word", initials: "OW", date: new Date(c.quando || Date.now()), children: [new Paragraph(c.texto)] })) },
     sections: [{
       properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1417, bottom: 1417, left: 1417, right: 1417 } } },
+      ...cabecalhoRodape(doc),
       children: corpo,
     }],
   });
@@ -347,8 +367,8 @@ export function perdeNoMarkdown(doc: No): boolean {
   let perde = false;
   const ver = (n: No) => {
     if (n.attrs?.textAlign && n.attrs.textAlign !== "left") perde = true;
-    if (n.type === "notaRodape" || n.type === "sumario") perde = true;
-    if (n.marks?.some((m) => ["underline", "highlight", "comentario"].includes(m.type) || (m.type === "textStyle" && Object.values(m.attrs ?? {}).some(Boolean)))) perde = true;
+    if (n.type === "notaRodape" || n.type === "sumario" || n.attrs?.entrelinhas || n.attrs?.cabecalho || n.attrs?.rodape || n.attrs?.numeroPagina) perde = true;
+    if (n.marks?.some((m) => ["underline", "highlight", "comentario", "sobrescrito", "subscrito"].includes(m.type) || (m.type === "textStyle" && Object.values(m.attrs ?? {}).some(Boolean)))) perde = true;
     (n.content ?? []).forEach(ver);
   };
   ver(doc);
@@ -378,6 +398,8 @@ function runsPdf(nos: No[] | undefined, base: Record<string, any> = {}): any[] {
       font: FONTES[s.fontFamily]?.pdf ?? (marca(n, "code") ? "RobotoMono" : base.font),
       fontSize: pt(s.fontSize) ?? base.fontSize,
       link: marca(n, "link")?.attrs?.href,
+      sup: !!marca(n, "sobrescrito") || undefined,
+      sub: !!marca(n, "subscrito") || undefined,
     });
   }
   return saida.length ? saida : [{ text: " " }];
@@ -390,7 +412,7 @@ function blocosPdf(nos: No[] | undefined, imagens: Map<string, Medida>): any[] {
     switch (n.type) {
       case "paragraph":
         if ((n.content ?? []).length === 1 && n.content![0].type === "image") { saida.push(...blocosPdf(n.content, imagens)); break; }
-        saida.push({ text: runsPdf(n.content), alignment, margin: [0, 0, 0, 6] });
+        saida.push({ text: runsPdf(n.content), alignment, margin: [0, 0, 0, 6], lineHeight: n.attrs?.entrelinhas ? n.attrs.entrelinhas * 1.15 : undefined });
         break;
       case "heading": {
         const nv = Math.min(3, n.attrs?.level ?? 1);
@@ -463,7 +485,11 @@ export function definicaoPdf(doc: No, titulo: string, imagens: Map<string, Medid
     content.push({ canvas: [{ type: "line", x1: 0, y1: 0, x2: 150, y2: 0, lineWidth: 0.5, lineColor: "#888888" }], margin: [0, 14, 0, 6] });
     extras.notas.forEach((t, i) => content.push({ text: [{ text: `${i + 1} `, sup: true }, t], fontSize: 9.5, margin: [0, 0, 0, 2] }));
   }
+  const a = doc.attrs ?? {};
+  const pe = (t: string) => ({ text: t, alignment: "center", fontSize: 9, color: "#666666" });
   return {
+    header: a.cabecalho ? () => ({ ...pe(a.cabecalho), margin: [70.87, 34, 70.87, 0] }) : undefined,
+    footer: a.rodape || a.numeroPagina ? (atual: number) => ({ ...pe([a.rodape, a.numeroPagina ? String(atual) : ""].filter(Boolean).join("  ·  ")), margin: [70.87, 30, 70.87, 0] }) : undefined,
     pageSize: "A4",
     pageMargins: [70.87, 70.87, 70.87, 70.87],
     info: { title: titulo, creator: "Open Word" },

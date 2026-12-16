@@ -66,3 +66,45 @@ export function aceitaReferencia(texto: string, cursor: number): boolean {
   const antes = texto.slice(0, cursor).trimEnd();
   return /[=+\-*/^&;(<>:]$/.test(antes);
 }
+
+/** Posição vertical das linhas, pulando as escondidas pelo filtro. */
+export class Linhas {
+  private ocultas: number[];
+  private conj: Set<number>;
+  constructor(ocultas: number[] = []) {
+    this.ocultas = [...ocultas].sort((a, b) => a - b);
+    this.conj = new Set(this.ocultas);
+  }
+  oculta(l: number): boolean {
+    return this.conj.has(l);
+  }
+  /** Quantas linhas escondidas vêm antes de l. */
+  private antes(l: number): number {
+    let a = 0, b = this.ocultas.length;
+    while (a < b) { const m = (a + b) >> 1; if (this.ocultas[m] < l) a = m + 1; else b = m; }
+    return a;
+  }
+  /** y do começo da linha l. */
+  y(l: number): number {
+    return (l - this.antes(l)) * ALTURA;
+  }
+  /** Linha (à vista) que está em y. */
+  em(y: number): number {
+    const k = Math.max(0, Math.floor(y / ALTURA));
+    let l = k;
+    for (;;) {
+      const falta = k - (l - this.antes(l));
+      if (falta > 0) l += falta;
+      else if (this.conj.has(l)) l++;
+      else break;
+    }
+    return Math.min(MAX_LINHAS - 1, l);
+  }
+  /** A linha à vista mais perto de l, andando no sentido de passo (+1 ou −1). */
+  visivel(l: number, passo: 1 | -1): number {
+    let x = l;
+    while (this.conj.has(x) && x + passo >= 0 && x + passo < MAX_LINHAS) x += passo;
+    if (this.conj.has(x)) { x = l; while (this.conj.has(x) && x - passo >= 0) x -= passo; }
+    return x;
+  }
+}

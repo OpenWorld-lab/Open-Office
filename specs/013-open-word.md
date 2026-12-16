@@ -43,3 +43,10 @@ Documentos não entram na busca global nesta versão: eles vivem em arquivos for
 - **Sumário:** bloco que lista os títulos (1 a 3) do documento e se atualiza sozinho. No `.docx` e no PDF sai como lista fixa dos títulos do momento em que salvou; no `.md`, como lista com recuo.
 - **Nota de rodapé:** número sobrescrito no texto, numerado na ordem do documento. No `.docx` vira nota de rodapé de verdade (`footnotes.xml`); no PDF, as notas vão para o fim do documento; no `.md`, `[^n]`.
 - **Comentário:** marca num trecho, com texto e data. Aparece num painel à direita; **Resolver** tira o comentário. No `.docx` vira comentário de verdade (`comments.xml`); o PDF e o `.md` não levam comentários.
+
+## Cabeçalho, rodapé, espaçamento e sobrescrito (v0.7)
+
+- **Cabeçalho e rodapé:** um texto para todas as folhas, mais o número da página (opcional) no rodapé. Ficam nos atributos do documento (`cabecalho`, `rodape`, `numeroPagina`). Aparecem nas folhas do editor, no PDF (cabeçalho e rodapé do pdfmake) e no `.docx` (cabeçalho e rodapé de verdade, com o campo PAGE).
+- **Espaçamento entre linhas:** por parágrafo ou título: normal, 1,0, 1,15, 1,5 ou 2,0. No `.docx` vira `w:spacing w:line` (240 = simples).
+- **Sobrescrito e subscrito:** marcas de texto (Ctrl+. e Ctrl+,). No `.docx` vira `w:vertAlign`; no PDF, `sup`/`sub`.
+- O `.md` não guarda nenhum desses: o aviso de perda antes de salvar cobre isso.

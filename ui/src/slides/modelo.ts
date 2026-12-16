@@ -21,7 +21,11 @@ export type EstiloTexto = {
 };
 
 type Base = { id: string; x: number; y: number; w: number; h: number; animacao: Animacao; /** graus, no sentido do relógio */ giro?: number };
-export type Texto = Base & { tipo: "texto"; papel: Papel; texto: string; estilo: EstiloTexto; fundo: string | null };
+/** Formatação de um pedaço do texto, por cima do estilo da caixa. */
+export type Marca = { negrito?: boolean; italico?: boolean; sublinhado?: boolean; cor?: string };
+/** Trecho do texto (posições de letra, `ate` fora) com formatação própria. */
+export type Trecho = Marca & { de: number; ate: number };
+export type Texto = Base & { tipo: "texto"; papel: Papel; texto: string; estilo: EstiloTexto; fundo: string | null; trechos?: Trecho[] };
 export type Imagem = Base & { tipo: "imagem"; src: string };
 export type Forma = Base & { tipo: "forma"; forma: TipoForma; preenchimento: string | null; borda: string | null; espessura: number };
 export type Tabela = Base & { tipo: "tabela"; celulas: string[][]; cabecalho: boolean; tamanho: number };
@@ -153,4 +157,63 @@ export function dentro(e: Elemento): Elemento {
 
 export function linhasDe(texto: string): string[] {
   return texto.split("\n");
+}
+
+// ---------- formatação por trecho ----------
+
+const CHAVES_MARCA = ["negrito", "italico", "sublinhado", "cor"] as const;
+const soMarca = (t: Marca): Marca => { const m: Marca = {}; for (const k of CHAVES_MARCA) if (t[k] !== undefined) (m as any)[k] = t[k]; return m; };
+const mesma = (a: Marca, b: Marca) => CHAVES_MARCA.every((k) => a[k] === b[k]);
+
+/** Marca de cada letra. */
+export function porLetra(n: number, trechos: Trecho[] = []): Marca[] {
+  const a: Marca[] = Array.from({ length: n }, () => ({}));
+  for (const t of trechos) for (let i = Math.max(0, t.de); i < Math.min(n, t.ate); i++) a[i] = { ...a[i], ...soMarca(t) };
+  return a;
+}
+
+/** Junta letras vizinhas com a mesma marca em trechos (as letras sem marca ficam de fora). */
+export function juntar(a: Marca[]): Trecho[] {
+  const out: Trecho[] = [];
+  for (let i = 0; i < a.length; i++) {
+    const m = soMarca(a[i]);
+    if (!Object.keys(m).length) continue;
+    const ult = out[out.length - 1];
+    if (ult && ult.ate === i && mesma(ult, m)) ult.ate = i + 1;
+    else out.push({ ...m, de: i, ate: i + 1 });
+  }
+  return out;
+}
+
+/** Aplica uma marca às letras de `de` até `ate`. */
+export function marcar(texto: string, trechos: Trecho[] | undefined, de: number, ate: number, m: Marca): Trecho[] {
+  const a = porLetra(texto.length, trechos);
+  for (let i = Math.max(0, de); i < Math.min(texto.length, ate); i++) a[i] = { ...a[i], ...m };
+  return juntar(a);
+}
+
+/** Tira uma propriedade de todos os trechos (quando ela passa a valer para a caixa inteira). */
+export function tirarMarca(trechos: Trecho[] | undefined, chave: keyof Marca): Trecho[] {
+  return juntar(porLetra(Math.max(0, ...(trechos ?? []).map((t) => t.ate)), (trechos ?? []).map((t) => { const c = { ...t }; delete c[chave]; return c; })));
+}
+
+/** Todas as letras do pedaço têm a propriedade ligada (contando o estilo da caixa)? */
+export function tudoCom(e: Texto, de: number, ate: number, chave: "negrito" | "italico" | "sublinhado"): boolean {
+  const a = porLetra(e.texto.length, e.trechos);
+  for (let i = de; i < ate; i++) if (e.texto[i] !== "\n" && !(a[i][chave] ?? e.estilo[chave])) return false;
+  return true;
+}
+
+/** O texto em linhas, cada linha em pedaços com a mesma marca. */
+export function pedacos(texto: string, trechos?: Trecho[]): { t: string; m: Marca }[][] {
+  const a = porLetra(texto.length, trechos);
+  const linhas: { t: string; m: Marca }[][] = [[]];
+  for (let i = 0; i < texto.length; i++) {
+    if (texto[i] === "\n") { linhas.push([]); continue; }
+    const l = linhas[linhas.length - 1];
+    const ult = l[l.length - 1];
+    if (ult && mesma(ult.m, a[i])) ult.t += texto[i];
+    else l.push({ t: texto[i], m: soMarca(a[i]) });
+  }
+  return linhas;
 }

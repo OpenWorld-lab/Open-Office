@@ -1,6 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
 import { excelApi, type Estilo, type Janela, type Visivel } from "./api";
-import { ALTURA, Colunas, MAX_COLUNAS, MAX_LINHAS, aceitaReferencia, area, letras, nome } from "./enderecos";
+import FiltroMenu from "./FiltroMenu";
+import { ALTURA, Colunas, Linhas, MAX_COLUNAS, MAX_LINHAS, aceitaReferencia, area, letras, nome } from "./enderecos";
 import Graficos from "./Graficos";
 
 export type Sel = { a: [number, number]; b: [number, number] };
@@ -47,22 +48,26 @@ export default function Grade(props: {
   confirmar: (texto: string, dl: number, dc: number) => void;
   mudou: () => void;
   avisar: (t: string) => void;
+  aoFiltro?: (tem: boolean) => void;
 }) {
   let rolagem!: HTMLDivElement;
   let campo: HTMLTextAreaElement | undefined;
   const [vista, setVista] = createSignal({ x: 0, y: 0, w: 1200, h: 800 });
-  const [janela, setJanela] = createSignal<Janela>({ celulas: [], larguras: [], linhas: 0, colunas: 0, congelar: [0, 0] });
+  const [janela, setJanela] = createSignal<Janela>({ celulas: [], larguras: [], linhas: 0, colunas: 0, congelar: [0, 0], filtro: null, ocultas: [] });
   const [arrastando, setArrastando] = createSignal(false);
   const [redim, setRedim] = createSignal<{ c: number; x0: number; w0: number; w: number } | null>(null);
   const [menu, setMenu] = createSignal<{ x: number; y: number; coluna: boolean; i: number } | null>(null);
   const [recorte, setRecorte] = createSignal<[number, [number, number, number, number]] | null>(null);
 
   const cols = createMemo(() => new Colunas(janela().larguras));
-  const totalLinhas = () => Math.min(MAX_LINHAS, Math.max(janela().linhas + 60, Math.ceil((vista().y + vista().h) / ALTURA) + 40));
+  const lin = createMemo(() => new Linhas(janela().ocultas));
+  const [filtroAberto, setFiltroAberto] = createSignal<{ c: number; x: number; y: number } | null>(null);
+  createEffect(() => props.aoFiltro?.(!!janela().filtro));
+  const totalLinhas = () => Math.min(MAX_LINHAS, Math.max(janela().linhas + 60, lin().em(vista().y + vista().h) + 40));
   const totalColunas = () => Math.min(MAX_COLUNAS, Math.max(janela().colunas + 10, cols().em(vista().x + vista().w) + 6, 26));
   const visiveis = createMemo(() => {
     const v = vista();
-    const l1 = Math.max(0, Math.floor(v.y / ALTURA) - 2), l2 = Math.min(totalLinhas() - 1, Math.ceil((v.y + v.h) / ALTURA) + 2);
+    const l1 = Math.max(0, lin().em(v.y) - 2), l2 = Math.min(totalLinhas() - 1, lin().em(v.y + v.h) + 2);
     const c1 = Math.max(0, cols().em(v.x) - 1), c2 = Math.min(totalColunas() - 1, cols().em(v.x + v.w) + 1);
     return { l1, l2, c1, c2 };
   });
@@ -100,14 +105,14 @@ export default function Grade(props: {
     const r = rolagem.getBoundingClientRect();
     const vx = ev.clientX - r.left - CABECALHO_LINHA, vy = ev.clientY - r.top - CABECALHO_COLUNA;
     const x = vx < cols().x(fixasC()) ? vx : vx + rolagem.scrollLeft;
-    const y = vy < fixas() * ALTURA ? vy : vy + rolagem.scrollTop;
-    return [Math.min(MAX_LINHAS - 1, Math.max(0, Math.floor(y / ALTURA))), Math.max(0, cols().em(Math.max(0, x)))];
+    const y = vy < lin().y(fixas()) ? vy : vy + rolagem.scrollTop;
+    return [lin().em(Math.max(0, y)), Math.max(0, cols().em(Math.max(0, x)))];
   };
 
   // mantém a célula ativa à vista
   createEffect(on(() => props.sel.b, ([l, c]) => {
     if (!rolagem) return;
-    const x = cols().x(c), w = cols().largura(c), y = l * ALTURA;
+    const x = cols().x(c), w = cols().largura(c), y = lin().y(l);
     const vw = rolagem.clientWidth - CABECALHO_LINHA, vh = rolagem.clientHeight - CABECALHO_COLUNA;
     if (x < rolagem.scrollLeft) rolagem.scrollLeft = x;
     else if (x + w > rolagem.scrollLeft + vw) rolagem.scrollLeft = x + w - vw;
@@ -159,7 +164,9 @@ export default function Grade(props: {
   const selArea = () => area(props.sel.a, props.sel.b);
   const mover = (dl: number, dc: number, estender = false) => {
     const [l, c] = props.sel.b;
-    const p: [number, number] = [Math.min(MAX_LINHAS - 1, Math.max(0, l + dl)), Math.min(MAX_COLUNAS - 1, Math.max(0, c + dc))];
+    let nl = Math.min(MAX_LINHAS - 1, Math.max(0, l + dl));
+    if (dl) nl = lin().visivel(nl, dl > 0 ? 1 : -1);
+    const p: [number, number] = [nl, Math.min(MAX_COLUNAS - 1, Math.max(0, c + dc))];
     props.setSel(estender ? { a: props.sel.a, b: p } : { a: p, b: p });
   };
   const copiar = async (recortar: boolean) => {
@@ -243,13 +250,13 @@ export default function Grade(props: {
     else if (!props.edicao) rolagem?.focus();
   }));
 
-  const linhas = () => Array.from({ length: visiveis().l2 - visiveis().l1 + 1 }, (_, i) => visiveis().l1 + i);
+  const linhas = () => Array.from({ length: visiveis().l2 - visiveis().l1 + 1 }, (_, i) => visiveis().l1 + i).filter((l) => !lin().oculta(l));
   const colunasVis = () => Array.from({ length: visiveis().c2 - visiveis().c1 + 1 }, (_, i) => visiveis().c1 + i);
   const largura = (c: number) => (redim()?.c === c ? redim()!.w : cols().largura(c));
   const xDe = (c: number) => cols().x(c) + (redim() && c > redim()!.c ? redim()!.w - cols().largura(redim()!.c) : 0);
   const caixaSel = () => {
     const [l1, c1, l2, c2] = selArea();
-    return { left: xDe(c1), top: l1 * ALTURA, width: xDe(c2) + largura(c2) - xDe(c1), height: (l2 - l1 + 1) * ALTURA };
+    return { left: xDe(c1), top: lin().y(l1), width: xDe(c2) + largura(c2) - xDe(c1), height: lin().y(l2 + 1) - lin().y(l1) };
   };
   const linhaSel = (l: number) => { const [l1, , l2] = selArea(); return l >= l1 && l <= l2; };
   const colSel = (c: number) => { const [, c1, , c2] = selArea(); return c >= c1 && c <= c2; };
@@ -272,17 +279,34 @@ export default function Grade(props: {
     const v = () => mapa().get(`${p.l},${p.c}`);
     return (
       <div class="cel" data-ref={p.fixa ? undefined : nome(p.l, p.c)} classList={{ erro: v()?.tipo === "erro" }}
-        style={{ left: `${xDe(p.c)}px`, top: `${p.l * ALTURA}px`, width: `${largura(p.c)}px`, ...css(props.estilos[v()?.estilo ?? 0], v()?.tipo ?? "texto"), ...(v()?.fundo ? { background: v()!.fundo! } : {}), ...(v()?.cor ? { color: v()!.cor! } : {}) }}>
+        style={{ left: `${xDe(p.c)}px`, top: `${lin().y(p.l)}px`, width: `${largura(p.c)}px`, ...css(props.estilos[v()?.estilo ?? 0], v()?.tipo ?? "texto"), ...(v()?.fundo ? { background: v()!.fundo! } : {}), ...(v()?.cor ? { color: v()!.cor! } : {}) }}>
         <span>{caber(v()?.texto ?? "", v()?.tipo ?? "texto", largura(p.c), !!props.estilos[v()?.estilo ?? 0]?.negrito)}</span>
       </div>
     );
   }
   const ate = (n: number) => Array.from({ length: n }, (_, i) => i);
+  // botões ▾ na linha de títulos do filtro
+  function Botoes() {
+    return (
+      <Show when={janela().filtro}>
+        {(f) => (
+          <For each={ate(f().area[3] - f().area[1] + 1).map((i) => f().area[1] + i)}>
+            {(c) => (
+              <button class="botao-filtro" classList={{ ligado: !!f().colunas[String(c)] }} aria-label={`Filtrar coluna ${letras(c)}`} title={f().colunas[String(c)] ? "Filtro ligado nesta coluna" : "Filtrar"}
+                style={{ left: `${xDe(c) + largura(c) - 20}px`, top: `${lin().y(f().area[0]) + 3}px` }}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setFiltroAberto({ c, x: r.left, y: r.bottom + 2 }); }}>▾</button>
+            )}
+          </For>
+        )}
+      </Show>
+    );
+  }
 
   return (
     <div class="grade-excel" ref={rolagem} tabIndex={0} onScroll={rolar} onKeyDown={aoTeclar} onMouseDown={(e) => { if (menu()) setMenu(null); e.target === rolagem && rolagem.focus(); }}
       style={{ "--cab-l": `${CABECALHO_LINHA}px`, "--cab-c": `${CABECALHO_COLUNA}px` }}>
-      <div class="area-total" style={{ width: `${cols().x(totalColunas()) + CABECALHO_LINHA}px`, height: `${totalLinhas() * ALTURA + CABECALHO_COLUNA}px` }}>
+      <div class="area-total" style={{ width: `${cols().x(totalColunas()) + CABECALHO_LINHA}px`, height: `${lin().y(totalLinhas()) + CABECALHO_COLUNA}px` }}>
         {/* cabeçalho das colunas */}
         <div class="cab-colunas" style={{ top: `${vista().y}px` }}>
           <For each={colunasVis()}>
@@ -300,7 +324,7 @@ export default function Grade(props: {
         <div class="cab-linhas" style={{ left: `${vista().x}px` }}>
           <For each={linhas()}>
             {(l) => (
-              <div class="cab-lin" classList={{ sel: linhaSel(l) }} style={{ top: `${l * ALTURA + CABECALHO_COLUNA}px` }}
+              <div class="cab-lin" classList={{ sel: linhaSel(l) }} style={{ top: `${lin().y(l) + CABECALHO_COLUNA}px` }}
                 onMouseDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); props.setSel(e.shiftKey ? { a: props.sel.a, b: [l, MAX_COLUNAS - 1] } : { a: [l, 0], b: [l, MAX_COLUNAS - 1] }); rolagem.focus(); }}
                 onContextMenu={(e) => { e.preventDefault(); if (!linhaSel(l)) props.setSel({ a: [l, 0], b: [l, MAX_COLUNAS - 1] }); setMenu({ x: e.clientX, y: e.clientY, coluna: false, i: l }); }}>
                 {l + 1}
@@ -308,7 +332,7 @@ export default function Grade(props: {
             )}
           </For>
         </div>
-        <For each={ate(fixas())}>{(l) => <div class="cab-lin fixo" classList={{ sel: linhaSel(l) }} style={{ left: `${vista().x}px`, top: `${vista().y + l * ALTURA + CABECALHO_COLUNA}px` }}>{l + 1}</div>}</For>
+        <For each={ate(fixas())}>{(l) => <div class="cab-lin fixo" classList={{ sel: linhaSel(l) }} style={{ left: `${vista().x}px`, top: `${vista().y + lin().y(l) + CABECALHO_COLUNA}px` }}>{l + 1}</div>}</For>
         <For each={ate(fixasC())}>{(c) => <div class="cab-col fixo" classList={{ sel: colSel(c) }} style={{ top: `${vista().y}px`, left: `${vista().x + xDe(c) + CABECALHO_LINHA}px`, width: `${largura(c)}px` }}>{letras(c)}</div>}</For>
         <div class="canto" style={{ left: `${vista().x}px`, top: `${vista().y}px` }} onMouseDown={(e) => { e.stopPropagation(); props.setSel({ a: [0, 0], b: [MAX_LINHAS - 1, MAX_COLUNAS - 1] }); }} />
         {/* células */}
@@ -324,13 +348,13 @@ export default function Grade(props: {
             )}
           </For>
           <Show when={recorte() && recorte()![0] === props.aba}>
-            {(() => { const [l1, c1, l2, c2] = recorte()![1]; return <div class="marca-recorte" style={{ left: `${xDe(c1)}px`, top: `${l1 * ALTURA}px`, width: `${xDe(c2) + largura(c2) - xDe(c1)}px`, height: `${(l2 - l1 + 1) * ALTURA}px` }} />; })()}
+            {(() => { const [l1, c1, l2, c2] = recorte()![1]; return <div class="marca-recorte" style={{ left: `${xDe(c1)}px`, top: `${lin().y(l1)}px`, width: `${xDe(c2) + largura(c2) - xDe(c1)}px`, height: `${lin().y(l2 + 1) - lin().y(l1)}px` }} />; })()}
           </Show>
           <div class="selecao" style={{ left: `${caixaSel().left}px`, top: `${caixaSel().top}px`, width: `${caixaSel().width}px`, height: `${caixaSel().height}px` }} />
-          <div class="ativa" style={{ left: `${xDe(props.sel.b[1])}px`, top: `${props.sel.b[0] * ALTURA}px`, width: `${largura(props.sel.b[1])}px` }} />
+          <div class="ativa" style={{ left: `${xDe(props.sel.b[1])}px`, top: `${lin().y(props.sel.b[0])}px`, width: `${largura(props.sel.b[1])}px` }} />
           <Show when={props.edicao && !props.edicao.naBarra}>
             <textarea ref={campo} class="editor-cel" spellcheck={false} value={props.edicao!.texto}
-              style={{ left: `${xDe(props.sel.b[1])}px`, top: `${props.sel.b[0] * ALTURA}px`, "min-width": `${largura(props.sel.b[1])}px`, ...css(props.estilos[mapa().get(`${props.sel.b[0]},${props.sel.b[1]}`)?.estilo ?? 0], "texto") }}
+              style={{ left: `${xDe(props.sel.b[1])}px`, top: `${lin().y(props.sel.b[0])}px`, "min-width": `${largura(props.sel.b[1])}px`, ...css(props.estilos[mapa().get(`${props.sel.b[0]},${props.sel.b[1]}`)?.estilo ?? 0], "texto") }}
               onInput={(e) => props.setEdicao({ texto: e.currentTarget.value, naBarra: false })}
               onMouseDown={(e) => e.stopPropagation()}
               onKeyDown={(e) => {
@@ -341,24 +365,33 @@ export default function Grade(props: {
                 else if (e.key === "Escape") { e.preventDefault(); props.setEdicao(null); }
               }} />
           </Show>
+          <Botoes />
           <Graficos aba={props.aba} versao={props.versao} mudou={props.mudou} avisar={props.avisar} />
           <Show when={fixas() > 0}>
-            <div class="congeladas linhas-fixas" style={{ top: `${vista().y}px`, height: `${fixas() * ALTURA}px`, width: `${cols().x(totalColunas())}px` }}>
+            <div class="congeladas linhas-fixas" style={{ top: `${vista().y}px`, height: `${lin().y(fixas())}px`, width: `${cols().x(totalColunas())}px` }}>
               <For each={ate(fixas())}>{(l) => <For each={colunasVis()}>{(c) => <Cel l={l} c={c} fixa />}</For>}</For>
+              <Show when={(janela().filtro?.area[0] ?? 99999) < fixas()}><Botoes /></Show>
             </div>
           </Show>
           <Show when={fixasC() > 0}>
-            <div class="congeladas colunas-fixas" style={{ left: `${vista().x}px`, width: `${cols().x(fixasC())}px`, height: `${totalLinhas() * ALTURA}px` }}>
+            <div class="congeladas colunas-fixas" style={{ left: `${vista().x}px`, width: `${cols().x(fixasC())}px`, height: `${lin().y(totalLinhas())}px` }}>
               <For each={linhas()}>{(l) => <For each={ate(fixasC())}>{(c) => <Cel l={l} c={c} fixa />}</For>}</For>
             </div>
           </Show>
           <Show when={fixas() > 0 && fixasC() > 0}>
-            <div class="congeladas canto-fixo" style={{ left: `${vista().x}px`, top: `${vista().y}px`, width: `${cols().x(fixasC())}px`, height: `${fixas() * ALTURA}px` }}>
+            <div class="congeladas canto-fixo" style={{ left: `${vista().x}px`, top: `${vista().y}px`, width: `${cols().x(fixasC())}px`, height: `${lin().y(fixas())}px` }}>
               <For each={ate(fixas())}>{(l) => <For each={ate(fixasC())}>{(c) => <Cel l={l} c={c} fixa />}</For>}</For>
             </div>
           </Show>
         </div>
       </div>
+      <Show when={filtroAberto()}>
+        {(fa) => (
+          <FiltroMenu aba={props.aba} c={fa().c} x={fa().x} y={fa().y} marcados={janela().filtro?.colunas[String(fa().c)] ?? null}
+            fechar={() => { setFiltroAberto(null); rolagem.focus(); }}
+            aplicar={async (v) => { const c = fa().c; setFiltroAberto(null); await excelApi.filtrarColuna(props.aba, c, v); props.mudou(); rolagem.focus(); }} />
+        )}
+      </Show>
       <Show when={menu()}>
         {(m) => (
           <div class="menu-excel card" style={{ left: `${m().x}px`, top: `${m().y}px` }} onMouseDown={(e) => e.stopPropagation()} role="menu">

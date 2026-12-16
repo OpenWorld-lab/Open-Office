@@ -156,3 +156,37 @@ describe("sumário, notas e comentários", () => {
     expect(pdf).toContain("Dados de 2026.");
   });
 });
+
+describe("cabeçalho, rodapé, entrelinhas, sobrescrito", () => {
+  const d: No = {
+    type: "doc",
+    attrs: { cabecalho: "Relatório interno", rodape: "Empresa X", numeroPagina: true },
+    content: [
+      { type: "paragraph", attrs: { entrelinhas: 1.5 }, content: [t("Água é H"), { type: "text", text: "2", marks: [{ type: "subscrito" }] }, t("O e E = mc"), { type: "text", text: "2", marks: [{ type: "sobrescrito" }] }] },
+    ],
+  };
+  it("vão para o .docx", async () => {
+    const zip = await JSZip.loadAsync(await paraDocx(d, "x", medir));
+    const xml = await zip.file("word/document.xml")!.async("string");
+    expect(xml).toContain('w:line="360"');
+    expect(xml).toContain('w:vertAlign w:val="subscript"');
+    expect(xml).toContain('w:vertAlign w:val="superscript"');
+    const nomes = Object.keys(zip.files);
+    const cab = nomes.find((n) => /word\/header\d*\.xml/.test(n))!, rod = nomes.find((n) => /word\/footer\d*\.xml/.test(n))!;
+    expect(await zip.file(cab)!.async("string")).toContain("Relatório interno");
+    const r = await zip.file(rod)!.async("string");
+    expect(r).toContain("Empresa X");
+    expect(r).toContain("PAGE");
+    expect((await deDocx(await paraDocx(d, "x", medir))).doc).toEqual(d);
+  });
+  it("vão para o PDF", () => {
+    const def = definicaoPdf(d, "x", new Map());
+    expect(def.header().text).toBe("Relatório interno");
+    expect(def.footer(3).text).toBe("Empresa X  ·  3");
+    const c = JSON.stringify(def.content);
+    expect(c).toContain('"sub":true');
+    expect(c).toContain('"sup":true');
+    expect(c).toContain('"lineHeight":1.72');
+    expect(perdeNoMarkdown(d)).toBe(true);
+  });
+});
