@@ -1,5 +1,11 @@
 # Registro de decisões
 
+## Open Teams (v0.10.0)
+
+- Novo app: Open Teams, conversas e canais pela rede aberta Matrix, cifrados de ponta a ponta: convites, conversas diretas, arquivos e imagens, não lidas, chave de recuperação.
+- Decisão: Matrix no lugar da rede local (mDNS + WebRTC) planejada antes, para funcionar pela internet e falar com outros apps Matrix. Chamadas de voz e vídeo ficam para a próxima fase.
+- Decisão: usar a biblioteca oficial `matrix-sdk`; para caber, o SQLite do projeto subiu para `rusqlite` 0.41.
+- Correção: as janelas do Open Mail e do Open Teams não tinham permissão para diálogos e eventos.
 ## Open Mail (v0.9.0)
 
 - Novo app: Open Mail, para uma conta que já existe (IMAP e SMTP). Pastas, leitura, responder, responder a todos, encaminhar, anexos, estrela, mover, lixeira, busca e várias contas.

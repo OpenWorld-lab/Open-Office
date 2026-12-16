@@ -497,9 +497,9 @@ pub fn exportar_lista(c: &Connection, id: i64, arquivo: &Path) -> Result<(), Str
     let nome: String = c.query_row("SELECT nome FROM listas WHERE id = ?1", [id], |r| r.get(0)).map_err(e)?;
     let mut md = format!("# {nome}\n\n");
     for t in tarefas(c, &Filtro::Lista { id, concluidas: true }, 0).map_err(e)? {
-        md += &format!("- [{}] {}\n", if t.feita { "x" } else { " " }, t.titulo);
+        md.push_str(&format!("- [{}] {}\n", if t.feita { "x" } else { " " }, t.titulo));
         for s in subtarefas(c, t.id).map_err(e)? {
-            md += &format!("  - [{}] {}\n", if s.feita { "x" } else { " " }, s.titulo);
+            md.push_str(&format!("  - [{}] {}\n", if s.feita { "x" } else { " " }, s.titulo));
         }
     }
     std::fs::write(arquivo, md).map_err(|e| e.to_string())

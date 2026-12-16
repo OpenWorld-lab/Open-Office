@@ -38,6 +38,9 @@ if (params.get("app") === "open-notes") {
 } else if (params.get("app") === "open-word") {
   document.title = "Open Word";
   import("./word/Word").then(({ default: Word }) => render(() => <Word caminho={params.get("caminho")} />, raiz));
+} else if (params.get("app") === "open-teams") {
+  document.title = "Open Teams";
+  import("./teams/Teams").then(({ default: Teams }) => render(() => <Teams />, raiz));
 } else if (params.get("app") === "open-mail") {
   document.title = "Open Mail";
   import("./mail/Mail").then(({ default: Mail }) => render(() => <Mail />, raiz));

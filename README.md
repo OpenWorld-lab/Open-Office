@@ -12,6 +12,8 @@ Notas, tarefas, agenda, textos e, aos poucos, textos, planilhas, apresentações
 - **Open Word:** textos em folha A4 com quebra de página, tabelas, imagens e listas; abre e salva `.docx` e `.md` e exporta PDF.
 - **Open Excel:** planilhas com fórmulas em português (`=SOMA(A1:A10)`), formatação, várias abas e gráficos; abre e salva `.xlsx` e `.csv`.
 - **Open Slides:** apresentações com layouts e caixas livres, 6 temas, transições, animações, modo apresentador e PDF; abre e salva `.pptx`.
+- **Open Mail:** e-mail de uma conta que já existe (IMAP e SMTP): pastas, responder, anexos e busca; a senha fica no cofre do sistema.
+- **Open Teams:** conversas e canais pela rede aberta Matrix, cifrados de ponta a ponta, com arquivos e convites.
 - **Launcher:** busca em tudo com `Ctrl+K`, recentes, tema claro e escuro, backup diário e restauração.
 
 ![Open Notes](docs/imagens/notes.png)
@@ -22,8 +24,6 @@ Notas, tarefas, agenda, textos e, aos poucos, textos, planilhas, apresentações
 ![Open Excel](docs/imagens/excel.png)
 
 ![Open Slides](docs/imagens/slides.png)
-
-Em breve: Open Mail e Open Teams.
 
 ## Instalar
 

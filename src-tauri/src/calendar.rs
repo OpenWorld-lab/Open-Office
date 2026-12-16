@@ -554,35 +554,35 @@ pub fn exportar_agenda(c: &Connection, agenda_id: i64, agora: i64) -> Result<Str
         .map_err(err)?;
     let mut ics = String::new();
     for l in ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Open World//Open Office//PT-BR", "CALSCALE:GREGORIAN"] {
-        ics += &dobrar(l);
+        ics.push_str(&dobrar(l));
     }
-    ics += &dobrar(&format!("X-WR-CALNAME:{}", escapar(&nome)));
+    ics.push_str(&dobrar(&format!("X-WR-CALNAME:{}", escapar(&nome))));
     for (e, excecoes, uid) in eventos {
         ics += "BEGIN:VEVENT\r\n";
-        ics += &dobrar(&format!("UID:{uid}"));
-        ics += &dobrar(&format!("DTSTAMP:{}", data_ics(agora, false)));
+        ics.push_str(&dobrar(&format!("UID:{uid}")));
+        ics.push_str(&dobrar(&format!("DTSTAMP:{}", data_ics(agora, false))));
         if let Some(o) = e.ocorrencia {
-            ics += &dobrar(&prop_data("RECURRENCE-ID", o, e.dia_inteiro));
+            ics.push_str(&dobrar(&prop_data("RECURRENCE-ID", o, e.dia_inteiro)));
         }
-        ics += &dobrar(&prop_data("DTSTART", e.inicio, e.dia_inteiro));
-        ics += &dobrar(&prop_data("DTEND", e.fim, e.dia_inteiro));
-        ics += &dobrar(&format!("SUMMARY:{}", escapar(&e.titulo)));
+        ics.push_str(&dobrar(&prop_data("DTSTART", e.inicio, e.dia_inteiro)));
+        ics.push_str(&dobrar(&prop_data("DTEND", e.fim, e.dia_inteiro)));
+        ics.push_str(&dobrar(&format!("SUMMARY:{}", escapar(&e.titulo))));
         if !e.local.is_empty() {
-            ics += &dobrar(&format!("LOCATION:{}", escapar(&e.local)));
+            ics.push_str(&dobrar(&format!("LOCATION:{}", escapar(&e.local))));
         }
         if !e.notas.is_empty() {
-            ics += &dobrar(&format!("DESCRIPTION:{}", escapar(&e.notas)));
+            ics.push_str(&dobrar(&format!("DESCRIPTION:{}", escapar(&e.notas))));
         }
         if let Some(r) = &e.regra {
-            ics += &dobrar(&format!("RRULE:{}", regra_para_ics(r, e.dia_inteiro)));
+            ics.push_str(&dobrar(&format!("RRULE:{}", regra_para_ics(r, e.dia_inteiro))));
         }
         for x in excecoes {
-            ics += &dobrar(&prop_data("EXDATE", x, e.dia_inteiro));
+            ics.push_str(&dobrar(&prop_data("EXDATE", x, e.dia_inteiro)));
         }
         if let Some(m) = e.lembrete_min {
             ics += "BEGIN:VALARM\r\nACTION:DISPLAY\r\n";
-            ics += &dobrar(&format!("DESCRIPTION:{}", escapar(&e.titulo)));
-            ics += &dobrar(&format!("TRIGGER:-PT{m}M"));
+            ics.push_str(&dobrar(&format!("DESCRIPTION:{}", escapar(&e.titulo))));
+            ics.push_str(&dobrar(&format!("TRIGGER:-PT{m}M")));
             ics += "END:VALARM\r\n";
         }
         ics += "END:VEVENT\r\n";

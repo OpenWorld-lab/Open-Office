@@ -160,3 +160,12 @@ O Open Slides trabalha direto com arquivos `.pptx` no seu computador.
 - **Organizar:** estrela, marcar como não lida, **Mover para…** e a lixeira (tecla Delete).
 - **Atualizar:** o app busca mensagens novas sozinho a cada 3 minutos; o botão ⟳ (ou F5) busca na hora.
 - Mais de uma conta: use o **+** embaixo da lista de pastas.
+
+## Open Teams
+
+- **Conta:** o Open Teams usa a rede aberta Matrix. Se ainda não tem conta, clique em **Criar uma de graça** (abre o navegador), depois volte e entre com servidor, usuário e senha.
+- **Conversar:** **+ Conversa** para falar com uma pessoa (endereço no formato `@nome:servidor`), **+ Canal** para um grupo. Os dois nascem cifrados: só quem está neles lê.
+- **Mandar:** Enter envia; Shift+Enter quebra a linha; 📎 manda arquivos. Clique numa imagem ou arquivo recebido para salvar.
+- **Convites** aparecem no topo da lista; aceite ou recuse.
+- **Mensagens antigas trancadas:** num computador novo, mensagens cifradas de antes aparecem com cadeado. Use 🔑 **Chave de recuperação** (criada no app em que você ligou o backup das chaves).
+- **Sair da conta** (⎋) apaga a cópia das conversas deste computador.

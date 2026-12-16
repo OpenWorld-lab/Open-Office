@@ -10,6 +10,7 @@ import PptxGenJS from "pptxgenjs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { servidorMail } from "./servidor-mail.mjs";
+import { servidorMatrix } from "./servidor-matrix.mjs";
 
 const exe = process.argv[2] ?? join("src-tauri", "target", "debug", process.platform === "win32" ? "open-office.exe" : "open-office");
 const porta = 9333;
@@ -517,7 +518,69 @@ try {
   await esperar(500);
   ok("busca nas mensagens", (await correio.locator(".item-msg").count()) === 1);
   await correio.fill(".busca-mail", "");
-  srv.fechar();} catch (e) {
+  srv.fechar();
+
+  // 10. Open Teams contra um servidor Matrix de mentira, só neste computador
+  const mx = await servidorMatrix();
+  const geral = mx.sala("bia", { nome: "Geral", topico: "Avisos do time", convidar: [], membros: ["ana", "caio"] });
+  mx.falar(geral, "caio", "Bom dia, time!");
+  mx.falar(geral, "bia", { msgtype: "m.file", body: "pauta.pdf", url: mx.midia(Buffer.from("%PDF-1.4 pauta"), "application/pdf"), info: { size: 14, mimetype: "application/pdf" } });
+  const dmBia = mx.sala("bia", { convidar: ["ana"], direta: true });
+  mx.falar(dmBia, "bia", "Oi Ana! Pode revisar o plano?");
+  await launcher.bringToFront();
+  await launcher.click(".app:has-text('Open Teams')");
+  const conversa = await janela((u) => u.includes("app=open-teams"));
+  await conversa.waitForSelector(".entrar-teams");
+  await conversa.fill(".entrar-teams input >> nth=0", mx.url);
+  await conversa.fill(".entrar-teams input >> nth=1", "ana");
+  await conversa.fill(".entrar-teams input >> nth=2", "senha-errada");
+  await conversa.click(".entrar-teams button:has-text('Entrar')");
+  await conversa.waitForSelector(".entrar-teams .erro", { timeout: 20000 });
+  ok("Teams avisa senha errada", (await conversa.locator(".entrar-teams .erro").innerText()).includes("senha errados"));
+  await conversa.fill(".entrar-teams input >> nth=2", "senha-de-teste");
+  await conversa.click(".entrar-teams button:has-text('Entrar')");
+  await conversa.waitForSelector(".item-sala:has-text('Geral')", { timeout: 30000 });
+  await esperar(800);
+  ok("Teams entra e lista canais e convites", (await conversa.locator(".item-sala").count()) === 2 && (await conversa.locator(".salas h2:has-text('Convites')").count()) === 1);
+  ok("a sessão não fica no banco do Open Office", !readFileSync(join(home, "open-office.db")).includes(Buffer.from("senha-de-teste")));
+  await conversa.click(".item-sala:has-text('Geral')");
+  await conversa.waitForSelector(".msg:has-text('Bom dia, time!')", { timeout: 15000 });
+  ok("abre o canal com mensagens e arquivo", (await conversa.locator(".arquivo-msg:has-text('pauta.pdf')").count()) === 1 && (await conversa.locator(".cab-conversa h1").innerText()) === "Geral");
+  await conversa.fill(".caixa-msg", "Bom dia! Vou ver a pauta.");
+  await conversa.keyboard.press("Enter");
+  await conversa.waitForSelector(".msg.minha:has-text('Vou ver a pauta')", { timeout: 15000 });
+  ok("manda mensagem no canal", mx.recebidos.some((r) => r.sala === geral && r.conteudo.body === "Bom dia! Vou ver a pauta."));
+  mx.falar(geral, "caio", "Combinado, reunião às 15h");
+  await conversa.waitForSelector(".msg:has-text('reunião às 15h')", { timeout: 15000 }).catch(() => {});
+  ok("mensagem nova chega sozinha", (await conversa.locator(".msg:has-text('reunião às 15h')").count()) === 1);
+  await conversa.click(".item-sala:has-text('bia')");
+  await conversa.waitForSelector(".convite-card");
+  await conversa.click(".convite-card button:has-text('Aceitar')");
+  await conversa.waitForSelector(".msg:has-text('Pode revisar o plano')", { timeout: 20000 }).catch(() => {});
+  ok("aceita o convite e vê a conversa", (await conversa.locator(".msg:has-text('Pode revisar o plano')").count()) === 1 && (await conversa.locator(".salas h2:has-text('Convites')").count()) === 0);
+  await conversa.click("button:has-text('+ Canal')");
+  await conversa.fill(".dialogo-teams input >> nth=0", "Projeto Aurora");
+  await conversa.fill(".dialogo-teams input >> nth=2", mx.mxid("bia"));
+  await conversa.click(".dialogo-teams button:has-text('Criar')");
+  await conversa.waitForSelector(".cab-conversa h1:has-text('Projeto Aurora')", { timeout: 20000 });
+  const criada = mx.recebidos.find((r) => r.tipo === "createRoom")?.conteudo;
+  ok("cria canal cifrado e convida", criada?.name === "Projeto Aurora" && criada.invite?.includes(mx.mxid("bia")) && criada.initial_state?.some((e) => e.type === "m.room.encryption"));
+  await esperar(500);
+  await conversa.fill(".caixa-msg", "Segredo do projeto");
+  await conversa.keyboard.press("Enter");
+  await conversa.waitForSelector(".msg.minha:has-text('Segredo do projeto')", { timeout: 20000 }).catch(() => {});
+  const cifrada = mx.recebidos.find((r) => r.tipo === "m.room.encrypted");
+  ok("mensagem no canal cifrado sai cifrada e aparece aberta para quem mandou", !!cifrada && !JSON.stringify(cifrada.conteudo).includes("Segredo") && (await conversa.locator(".msg.minha:has-text('Segredo do projeto')").count()) === 1);
+  const arq = join(home, "notas-reuniao.txt");
+  writeFileSync(arq, "pauta: orçamento");
+  await conversa.evaluate(([s, c]) => window.__TAURI_INTERNALS__.invoke("teams_enviar_arquivo", { sala: s, caminho: c }), [geral, arq]);
+  await esperar(500);
+  ok("manda arquivo", mx.recebidos.some((r) => r.sala === geral && r.conteudo.msgtype === "m.file" && r.conteudo.body === "notas-reuniao.txt"));
+  ok("a sessão fica guardada para a próxima vez", existsSync(join(home, "teams-sessao")));
+  const depois = await conversa.evaluate(() => window.__TAURI_INTERNALS__.invoke("teams_sair", {}).then(() => window.__TAURI_INTERNALS__.invoke("teams_estado", {})));
+  ok("sair da conta apaga a sessão e a cópia local", depois === null && !existsSync(join(home, "teams-sessao")) && !existsSync(join(home, "teams")));
+  if (mx.desconhecidos.size) console.log("rotas Matrix sem resposta:", [...mx.desconhecidos].join(", "));
+  mx.fechar();} catch (e) {
   ok(`sem erro inesperado (${e.message})`, false);
 } finally {
   await browser?.close().catch(() => {});

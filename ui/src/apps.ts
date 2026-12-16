@@ -15,7 +15,7 @@ export const APPS: App[] = [
   { id: "open-slides", nome: "Open Slides", descricao: "Apresentações", pronto: true },
   { id: "open-calendar", nome: "Open Calendar", descricao: "Agenda", pronto: true },
   { id: "open-mail", nome: "Open Mail", descricao: "E-mail", pronto: true },
-  { id: "open-teams", nome: "Open Teams", descricao: "Conversas", pronto: false },
+  { id: "open-teams", nome: "Open Teams", descricao: "Conversas", pronto: true },
 ];
 
 export function appPorId(id: string): App | undefined {

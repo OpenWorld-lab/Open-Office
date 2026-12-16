@@ -494,7 +494,7 @@ fn binario(op: Op, x: &Valor, y: &Valor) -> Valor {
             if r.is_finite() { Valor::Num(r) } else { Valor::Erro(Erro::Num) }
         }),
         Op::Conc => match (x.texto(), y.texto()) {
-            (Ok(a), Ok(b)) => Valor::Texto(a + &b),
+            (Ok(a), Ok(b)) => Valor::Texto(a + b.as_str()),
             (Err(e), _) | (_, Err(e)) => Valor::Erro(e),
         },
         Op::Ig => Valor::Bool(ord() == Equal),

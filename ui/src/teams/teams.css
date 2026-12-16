@@ -1,0 +1,83 @@
+.teams { display: grid; grid-template-columns: 264px minmax(0, 1fr); height: 100vh; background: var(--bg); color: var(--text); font: var(--text-body) var(--font); }
+.teams .mini { display: grid; place-items: center; min-width: 28px; height: 28px; border: 0; border-radius: var(--radius-small); background: transparent; color: var(--text3); cursor: pointer; font: inherit; }
+.teams .mini:hover { background: var(--surface-hover); color: var(--text); }
+.teams .dica { color: var(--text3); font-size: var(--text-small); margin: 4px 10px; }
+.teams .erro { color: var(--danger, #c0392b); margin: 0; }
+
+.entrar-teams { grid-column: 1 / -1; display: grid; place-items: center; padding: 24px; }
+.entrar-teams .card { display: grid; gap: 12px; width: min(400px, 100%); padding: 28px 30px; }
+.entrar-teams h1 { margin: 0; font: 600 24px var(--font-bold); }
+.entrar-teams p { margin: 0; color: var(--text2); }
+.entrar-teams .dica { margin: 0; text-align: center; }
+
+.lateral-teams { display: flex; flex-direction: column; min-height: 0; background: var(--bg2); border-right: 1px solid var(--border); }
+.topo-lateral { padding: 12px 10px 6px; }
+.topo-lateral .campo { width: 100%; }
+.novas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px 10px 8px; }
+.salas { flex: 1; overflow-y: auto; padding: 0 6px 10px; scrollbar-width: thin; }
+.salas h2 { margin: 14px 10px 4px; color: var(--text3); font-size: var(--text-small); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.item-sala { display: flex; align-items: center; gap: 9px; width: 100%; padding: 6px 10px; border: 0; border-radius: var(--radius-button); background: transparent; color: var(--text2); text-align: left; cursor: pointer; font: inherit; }
+.item-sala:hover { background: var(--surface-hover); color: var(--text); }
+.item-sala.ativa { background: var(--surface-active); color: var(--text); }
+.item-sala.com-novas .nome { color: var(--text); font-weight: 650; }
+.item-sala .nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-sala .marca-canal { width: 24px; text-align: center; color: var(--text3); font-weight: 700; }
+.item-sala .conta-nl { min-width: 20px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--primary); color: #fff; font-size: var(--text-small); font-weight: 600; text-align: center; }
+.link-entrar { margin: 10px 10px 0; padding: 0; border: 0; background: none; color: var(--primary); cursor: pointer; font: inherit; font-size: var(--text-small); }
+.rodape-teams { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); }
+.rodape-teams .quem-eu { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text3); font-size: var(--text-small); }
+
+.avatar-teams { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; color: #fff; font-size: 13px; font-weight: 650; letter-spacing: .02em; }
+.avatar-teams.pequeno { width: 24px; height: 24px; font-size: 10px; }
+
+.conversa { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); }
+.vazio-conversa { flex: 1; display: grid; place-items: center; color: var(--text3); }
+.cab-conversa { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-bottom: 1px solid var(--border); }
+.cab-conversa .titulo { flex: 1; min-width: 0; }
+.cab-conversa h1 { margin: 0; font: 600 18px var(--font-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cab-conversa .sub { display: flex; gap: 10px; color: var(--text3); font-size: var(--text-small); min-width: 0; }
+.cab-conversa .topico { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cab-conversa .cadeado { color: var(--success, #2e8b57); }
+
+.linha-tempo { flex: 1; overflow-y: auto; padding: 10px 0 14px; scrollbar-width: thin; }
+.mais-antigas { display: block; margin: 4px auto 10px; padding: 4px 12px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); color: var(--text2); cursor: pointer; font: inherit; font-size: var(--text-small); }
+.inicio-conversa { margin: 30px 0; color: var(--text3); text-align: center; }
+.separador-dia { display: flex; align-items: center; gap: 10px; margin: 14px 18px 6px; color: var(--text3); font-size: var(--text-small); font-weight: 600; }
+.separador-dia::before, .separador-dia::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.evento { margin: 4px 18px; color: var(--text3); font-size: var(--text-small); text-align: center; }
+.msg { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 10px; padding: 6px 18px 2px; }
+.msg.continua { padding-top: 1px; }
+.msg:hover { background: var(--surface-hover); }
+.msg .hora-lado { visibility: hidden; color: var(--text3); font-size: 10px; text-align: right; padding-top: 3px; }
+.msg:hover .hora-lado { visibility: visible; }
+.msg .cab { display: flex; align-items: baseline; gap: 8px; }
+.msg .autor { font-weight: 650; }
+.msg .hora { color: var(--text3); font-size: var(--text-small); }
+.msg .texto { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+.msg .texto.aviso { color: var(--text2); font-style: italic; }
+.msg .texto.fechada { color: var(--text3); font-size: var(--text-muted); }
+.imagem-msg { display: block; margin-top: 4px; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--bg2); overflow: hidden; cursor: pointer; max-width: min(360px, 100%); }
+.imagem-msg img { display: block; max-width: 100%; max-height: 300px; }
+.imagem-msg .carregando-img { display: block; padding: 18px 22px; color: var(--text3); }
+.arquivo-msg { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg2); color: var(--text); cursor: pointer; font: inherit; max-width: 100%; }
+.arquivo-msg:hover { border-color: var(--primary); }
+.arquivo-msg .nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arquivo-msg .tam { color: var(--text3); font-size: var(--text-small); }
+
+.compositor { display: flex; align-items: flex-end; gap: 8px; padding: 10px 18px 14px; border-top: 1px solid var(--border); }
+.compositor .caixa-msg { flex: 1; min-height: 38px; max-height: 180px; resize: none; line-height: 1.4; padding-top: 9px; }
+.compositor .clipe { height: 38px; }
+.compositor .enviar { height: 38px; }
+
+.convite-card { margin: 40px auto; max-width: 420px; padding: 22px 24px; text-align: center; }
+.convite-card .acoes, .dialogo-teams .acoes { display: flex; justify-content: center; gap: 8px; margin-top: 14px; }
+.dialogo-teams .acoes { justify-content: flex-end; }
+
+.fundo-dialogo { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / .35); z-index: 20; }
+.dialogo-teams { display: grid; gap: 10px; width: min(440px, calc(100vw - 32px)); padding: 22px 24px; }
+.dialogo-teams h2 { margin: 0 0 4px; font: 600 18px var(--font-bold); }
+.dialogo-teams .dica { margin: 0; }
+
+.aviso-teams { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: min(560px, calc(100vw - 32px)); padding: 10px 16px; border-radius: var(--radius-button); background: var(--text); color: var(--bg); box-shadow: 0 6px 24px rgb(0 0 0 / .2); z-index: 30; }
+
+@media (max-width: 700px) { .teams { grid-template-columns: 200px minmax(0, 1fr); } }

@@ -18,5 +18,6 @@
 | [014-open-excel.md](014-open-excel.md) | Planilhas: fórmulas em português, formatação, gráficos, .xlsx e .csv |
 | [015-open-slides.md](015-open-slides.md) | Apresentações: layouts, temas, transições, animações, .pptx e PDF |
 | [016-open-mail.md](016-open-mail.md) | E-mail: contas IMAP/SMTP, pastas, ler, responder, anexos |
+| [017-open-teams.md](017-open-teams.md) | Conversas e canais pela rede Matrix, cifrados de ponta a ponta |
 | [PLAN.md](PLAN.md) | Fases de implementação |
 | [../database/sqlite/](../database/sqlite/) | Migrations do banco (001 a 006) |

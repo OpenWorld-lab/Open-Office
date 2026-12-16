@@ -1,6 +1,6 @@
 //! Backup diário e manual, e restauração (specs/005).
 use chrono::NaiveDate;
-use rusqlite::{backup::Backup, Connection, DatabaseName, OpenFlags};
+use rusqlite::{backup::Backup, Connection, OpenFlags, MAIN_DB};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -94,7 +94,7 @@ pub fn restaurar(c: &mut Connection, home: &Path, origem: &Path, carimbo: &str) 
     validar(origem)?;
     let seguranca = pasta(home).join(format!("antes-de-restaurar-{carimbo}.db"));
     fazer(c, &seguranca)?;
-    c.restore(DatabaseName::Main, origem, None::<fn(rusqlite::backup::Progress)>).map_err(|e| e.to_string())?;
+    c.restore(MAIN_DB, origem, None::<fn(rusqlite::backup::Progress)>).map_err(|e| e.to_string())?;
     crate::db::migrar(c).map_err(|e| e.to_string())?;
     Ok(seguranca)
 }

@@ -1,3 +1,4 @@
+#![recursion_limit = "256"]
 mod atualizar;
 mod backup;
 mod calc;
@@ -5,6 +6,7 @@ mod calendar;
 mod db;
 mod excel;
 mod mail;
+mod teams;
 mod launcher;
 mod notes;
 mod paths;
@@ -120,6 +122,7 @@ fn abrir_janela(app: &tauri::AppHandle, id: &str, item: Option<Item>) -> Result<
         "open-calendar" => ("Open Calendar", include_bytes!("../../brand/icons/open-calendar.png")),
         "open-word" => ("Open Word", include_bytes!("../../brand/icons/open-word.png")),
         "open-mail" => ("Open Mail", include_bytes!("../../brand/icons/open-mail.png")),
+        "open-teams" => ("Open Teams", include_bytes!("../../brand/icons/open-teams.png")),
         "open-excel" => ("Open Excel", include_bytes!("../../brand/icons/open-excel.png")),
         "open-slides" => ("Open Slides", include_bytes!("../../brand/icons/open-slides.png")),
         _ => return Err("esse app ainda não está disponível".into()),
@@ -497,6 +500,113 @@ fn tarefas_exportar(estado: St, lista_id: i64, arquivo: PathBuf) -> Result<(), S
 #[tauri::command]
 fn tarefas_importar(estado: St, arquivo: PathBuf) -> Result<i64, String> {
     tasks::importar_lista(&*estado.banco()?, &arquivo, agora())
+}
+
+// ---------- open-teams ----------
+
+fn teams_home(app: &tauri::AppHandle) -> PathBuf {
+    app.state::<Estado>().home.clone()
+}
+
+#[tauri::command]
+async fn teams_estado(app: tauri::AppHandle) -> Result<Option<teams::Eu>, String> {
+    let home = teams_home(&app);
+    teams::estado(&app, &app.state::<teams::Teams>(), &home).await
+}
+
+#[tauri::command]
+async fn teams_entrar(app: tauri::AppHandle, servidor: String, usuario: String, senha: String) -> Result<teams::Eu, String> {
+    let home = teams_home(&app);
+    teams::entrar(&app, &app.state::<teams::Teams>(), &home, &servidor, &usuario, &senha).await
+}
+
+#[tauri::command]
+async fn teams_sair(app: tauri::AppHandle) -> Result<(), String> {
+    let home = teams_home(&app);
+    teams::sair(&app.state::<teams::Teams>(), &home).await;
+    Ok(())
+}
+
+#[tauri::command]
+async fn teams_recuperar(app: tauri::AppHandle, chave: String) -> Result<(), String> {
+    let c = teams::cliente(&app.state::<teams::Teams>()).await?;
+    teams::recuperar(&c, &chave).await
+}
+
+#[tauri::command]
+async fn teams_salas(app: tauri::AppHandle) -> Result<Vec<teams::Sala>, String> {
+    let c = teams::cliente(&app.state::<teams::Teams>()).await?;
+    Ok(teams::salas(&c).await)
+}
+
+#[tauri::command]
+async fn teams_mensagens(app: tauri::AppHandle, sala: String, antes: Option<String>) -> Result<teams::Pagina, String> {
+    let c = teams::cliente(&app.state::<teams::Teams>()).await?;
+    teams::mensagens(&c, &sala, antes).await
+}
+
+#[tauri::command]
+async fn teams_enviar(app: tauri::AppHandle, sala: String, texto: String) -> Result<String, String> {
+    let c = teams::cliente(&app.state::<teams::Teams>()).await?;
+    teams::enviar(&c, &sala, &texto).await
+}
+
+#[tauri::command]
+async fn teams_enviar_arquivo(app: tauri::AppHandle, sala: String, caminho: String) -> Result<(), String> {
+    let c = teams::cliente(&app.state::<teams::Teams>()).await?;
+    teams::enviar_arquivo(&c, &sala, std::path::Path::new(&caminho)).await
+}
+
+#[tauri::command]
+async fn teams_imagem(app: tauri::AppHandle, fonte: String, tipo: Option<String>) -> Result<String, String> {
+    use base64::Engine;
+    let c = teams::cliente(&app.state::<teams::Teams>()).await?;
+    let b = teams::midia(&c, &fonte).await?;
+    let tipo = tipo.filter(|t| t.starts_with("image/")).unwrap_or_else(|| "image/png".into());
+    Ok(format!("data:{tipo};base64,{}", base64::engine::general_purpose::STANDARD.encode(b)))
+}
+
+#[tauri::command]
+async fn teams_salvar_arquivo(app: tauri::AppHandle, fonte: String, caminho: String) -> Result<(), String> {
+    let c = teams::cliente(&app.state::<teams::Teams>()).await?;
+    let b = teams::midia(&c, &fonte).await?;
+    std::fs::write(&caminho, b).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn teams_criar_sala(app: tauri::AppHandle, nome: String, topico: String, convidar: Vec<String>) -> Result<String, String> {
+    let c = teams::cliente(&app.state::<teams::Teams>()).await?;
+    teams::criar_sala(&c, &nome, &topico, &convidar).await
+}
+
+#[tauri::command]
+async fn teams_conversa(app: tauri::AppHandle, usuario: String) -> Result<String, String> {
+    let c = teams::cliente(&app.state::<teams::Teams>()).await?;
+    teams::conversa_direta(&c, &usuario).await
+}
+
+#[tauri::command]
+async fn teams_entrar_em(app: tauri::AppHandle, sala: String) -> Result<String, String> {
+    let c = teams::cliente(&app.state::<teams::Teams>()).await?;
+    teams::entrar_em(&c, &sala).await
+}
+
+#[tauri::command]
+async fn teams_sair_da_sala(app: tauri::AppHandle, sala: String) -> Result<(), String> {
+    let c = teams::cliente(&app.state::<teams::Teams>()).await?;
+    teams::sair_da_sala(&c, &sala).await
+}
+
+#[tauri::command]
+async fn teams_convidar(app: tauri::AppHandle, sala: String, usuario: String) -> Result<(), String> {
+    let c = teams::cliente(&app.state::<teams::Teams>()).await?;
+    teams::convidar(&c, &sala, &usuario).await
+}
+
+#[tauri::command]
+async fn teams_lida(app: tauri::AppHandle, sala: String, evento: String) -> Result<(), String> {
+    let c = teams::cliente(&app.state::<teams::Teams>()).await?;
+    teams::marcar_lida(&c, &sala, &evento).await
 }
 
 // ---------- open-mail ----------
@@ -1192,6 +1302,7 @@ pub fn run() {
             bandeja(app)?;
             app.manage(atualizar::Pronta::default());
             app.manage(excel::Excel::default());
+            app.manage(teams::Teams::default());
             if atualizar::ligada() {
                 app.handle().plugin(atualizar::plugin())?;
                 atualizar::conferir(app.handle().clone());
@@ -1320,6 +1431,22 @@ pub fn run() {
             mail_enviar,
             mail_salvar_anexo,
             abrir_link,
+            teams_estado,
+            teams_entrar,
+            teams_sair,
+            teams_recuperar,
+            teams_salas,
+            teams_mensagens,
+            teams_enviar,
+            teams_enviar_arquivo,
+            teams_imagem,
+            teams_salvar_arquivo,
+            teams_criar_sala,
+            teams_conversa,
+            teams_entrar_em,
+            teams_sair_da_sala,
+            teams_convidar,
+            teams_lida,
             excel::excel_altura,
             excel::excel_mesclar,
             excel::excel_filtrar,
