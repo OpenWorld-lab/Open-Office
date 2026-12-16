@@ -22,7 +22,7 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 if (!existsSync(exe)) { console.error(`não achei ${exe}; rode antes: npx tauri build --debug --no-bundle`); process.exit(2); }
 
 const app = spawn(exe, [], {
-  env: { ...process.env, OPEN_OFFICE_HOME: home, OPEN_OFFICE_NO_UPDATE: "1", OPEN_OFFICE_FORA_DA_TELA: "1", WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${porta}` },
+  env: { ...process.env, OPEN_OFFICE_HOME: home, OPEN_OFFICE_NO_UPDATE: "1", OPEN_OFFICE_FORA_DA_TELA: "1", WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${porta} --use-fake-device-for-media-stream --use-fake-ui-for-media-stream` },
   stdio: "inherit",
 });
 let saiu = null;
@@ -576,7 +576,53 @@ try {
   await conversa.evaluate(([s, c]) => window.__TAURI_INTERNALS__.invoke("teams_enviar_arquivo", { sala: s, caminho: c }), [geral, arq]);
   await esperar(500);
   ok("manda arquivo", mx.recebidos.some((r) => r.sala === geral && r.conteudo.msgtype === "m.file" && r.conteudo.body === "notas-reuniao.txt"));
-  ok("a sessão fica guardada para a próxima vez", existsSync(join(home, "teams-sessao")));
+  // chamadas: a Bia é simulada numa outra janela do app, com câmera e microfone de mentira
+  const achar = async (f) => { for (let i = 0; i < 60; i++) { const r = f(); if (r) return r; await esperar(250); } return null; };
+  await conversa.click(".item-sala:has-text('bia')");
+  await conversa.waitForSelector("button[aria-label='Chamada de vídeo']");
+  const ofertaBia = await launcher.evaluate(async () => {
+    const pc = new RTCPeerConnection(); window.__bia = pc;
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+    s.getTracks().forEach((t) => pc.addTrack(t, s));
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise((r) => { const t = setTimeout(r, 3000); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); r(); } }; });
+    return pc.localDescription.sdp;
+  });
+  mx.evento(dmBia, "bia", "m.call.invite", { call_id: "chamada1", party_id: "bia1", version: "1", lifetime: 60000, offer: { type: "offer", sdp: ofertaBia } });
+  await conversa.waitForSelector(".chamada[data-fase='tocando']", { timeout: 15000 });
+  ok("chamada de vídeo toca", (await conversa.locator(".chamada .estado-chamada").innerText()).includes("vídeo"));
+  await conversa.click(".chamada button[aria-label='Atender']");
+  const resposta = await achar(() => mx.recebidos.find((r) => r.tipo === "m.call.answer"));
+  if (resposta) await launcher.evaluate((sdp) => window.__bia.setRemoteDescription({ type: "answer", sdp }), resposta.conteudo.answer.sdp);
+  await conversa.waitForSelector(".chamada[data-fase='em-curso']", { timeout: 20000 }).catch(() => {});
+  await esperar(500);
+  const conectou = await launcher.evaluate(() => window.__bia.connectionState);
+  const videoChegou = await conversa.evaluate(() => document.querySelector(".tela-remota")?.srcObject?.getVideoTracks().length ?? 0);
+  ok("atende e a chamada conecta com vídeo", conectou === "connected" && videoChegou > 0);
+  await conversa.click(".chamada button[aria-label='Desligar']");
+  await esperar(600);
+  ok("desligar avisa a outra pessoa", mx.recebidos.some((r) => r.tipo === "m.call.hangup" && r.conteudo.call_id === "chamada1") && (await conversa.locator(".chamada").count()) === 0);
+  await launcher.evaluate(() => window.__bia.close());
+  await conversa.click("button[aria-label='Chamada de voz']");
+  const conviteAna = await achar(() => mx.recebidos.find((r) => r.tipo === "m.call.invite"));
+  const respBia = await launcher.evaluate(async (sdp) => {
+    const pc = new RTCPeerConnection(); window.__bia = pc;
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+    s.getTracks().forEach((t) => pc.addTrack(t, s));
+    await pc.setRemoteDescription({ type: "offer", sdp });
+    await pc.setLocalDescription(await pc.createAnswer());
+    await new Promise((r) => { const t = setTimeout(r, 3000); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); r(); } }; });
+    return pc.localDescription.sdp;
+  }, conviteAna?.conteudo.offer.sdp ?? "");
+  mx.evento(dmBia, "bia", "m.call.answer", { call_id: conviteAna?.conteudo.call_id, party_id: "bia2", version: "1", answer: { type: "answer", sdp: respBia } });
+  await conversa.waitForSelector(".chamada[data-fase='em-curso']", { timeout: 20000 }).catch(() => {});
+  ok("liga só com voz e a outra pessoa atende", !!conviteAna && !conviteAna.conteudo.offer.sdp.includes("m=video") && (await conversa.locator(".chamada[data-fase='em-curso']").count()) === 1
+    && mx.recebidos.some((r) => r.tipo === "m.call.select_answer" && r.conteudo.selected_party_id === "bia2"));
+  mx.evento(dmBia, "bia", "m.call.hangup", { call_id: conviteAna?.conteudo.call_id, party_id: "bia2", version: "1" });
+  await conversa.waitForSelector(".chamada", { state: "detached", timeout: 10000 }).catch(() => {});
+  await esperar(800);
+  ok("quando a outra pessoa desliga, a chamada fecha e fica na conversa", (await conversa.locator(".chamada").count()) === 0 && (await conversa.locator(".evento:has-text('Chamada encerrada')").count()) >= 1);
+  await launcher.evaluate(() => window.__bia.close());  ok("a sessão fica guardada para a próxima vez", existsSync(join(home, "teams-sessao")));
   const depois = await conversa.evaluate(() => window.__TAURI_INTERNALS__.invoke("teams_sair", {}).then(() => window.__TAURI_INTERNALS__.invoke("teams_estado", {})));
   ok("sair da conta apaga a sessão e a cópia local", depois === null && !existsSync(join(home, "teams-sessao")) && !existsSync(join(home, "teams")));
   if (mx.desconhecidos.size) console.log("rotas Matrix sem resposta:", [...mx.desconhecidos].join(", "));

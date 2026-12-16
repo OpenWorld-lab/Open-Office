@@ -30,5 +30,7 @@ export const teamsApi = {
   sairDaSala: (sala: string) => chamar<void>("teams_sair_da_sala", { sala }, undefined),
   convidar: (sala: string, usuario: string) => chamar<void>("teams_convidar", { sala, usuario }, undefined),
   lida: (sala: string, evento: string) => chamar<void>("teams_lida", { sala, evento }, undefined),
+  sinalizar: (sala: string, tipo: string, conteudo: Record<string, unknown>) => chamar<void>("teams_sinalizar", { sala, tipo, conteudo }, undefined),
+  turn: () => chamar<{ uris: string[]; usuario: string; senha: string }>("teams_turn", {}, { uris: [], usuario: "", senha: "" }),
   abrirLink: (url: string) => chamar<void>("abrir_link", { url }, undefined),
 };

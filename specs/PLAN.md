@@ -26,4 +26,4 @@
 - open-calendar ([012](012-open-calendar.md)): adiantado, antes da IA local, por decisão do dono do projeto.
 - IA local nas notas.
 - Em seguida, na ordem: open-word, open-excel, open-slides, open-mail ([016](016-open-mail.md)), open-teams ([017](017-open-teams.md)). Todos feitos (v0.4 a v0.10).
-- Próximo no Open Teams: chamadas de voz e vídeo, reações, respostas e notificações.
+- Open Teams: chamadas 1:1 feitas na v0.11. Próximo: chamadas em grupo, reações, respostas e notificações.

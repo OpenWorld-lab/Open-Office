@@ -230,6 +230,8 @@ export async function servidorMatrix({ dominio = "teste.local", usuarios = { ana
     sala: (dono, opcoes) => criarSala(mxid(dono), { ...opcoes, convidar: (opcoes?.convidar ?? []).map(mxid), membros: (opcoes?.membros ?? []).map(mxid) }).id,
     /** outra pessoa manda algo na sala */
     falar: (salaId, quem, conteudo) => evento(salas.get(salaId), mxid(quem), "m.room.message", typeof conteudo === "string" ? { msgtype: "m.text", body: conteudo } : conteudo),
+    /** outra pessoa manda um evento qualquer (ex.: sinais de chamada) */
+    evento: (salaId, quem, tipo, conteudo) => evento(salas.get(salaId), mxid(quem), tipo, conteudo),
     midia: (dados, tipo) => { const mid = `m${++n}`; midias.set(mid, { dados, tipo }); return `mxc://${dominio}/${mid}`; },
     salas,
     fechar: () => { avisar(); srv.closeAllConnections?.(); srv.close(); },

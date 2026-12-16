@@ -4,6 +4,8 @@ import { ask, open, save } from "@tauri-apps/plugin-dialog";
 import { dentroDoApp } from "../api";
 import { teamsApi, type Eu, type Msg, type Sala } from "./api";
 import { agrupar, corDe, enderecos, hora, iniciais, juntar, tamanho } from "./texto";
+import { Ligacao, conviteValido, temVideo, type Fase, type Sinal } from "./chamada";
+import TelaChamada from "./TelaChamada";
 import "./teams.css";
 
 type Dialogo =
@@ -49,6 +51,35 @@ export default function Teams() {
   let rolagem: HTMLDivElement | undefined;
   let caixa: HTMLTextAreaElement | undefined;
   let ultimaLida = "";
+  const [lig, setLig] = createSignal<Ligacao | null>(null);
+  const [fase, setFase] = createSignal<Fase>("fim");
+  const [midia, setMidia] = createSignal<{ local: MediaStream | null; remoto: MediaStream | null }>({ local: null, remoto: null });
+  const nomeDe = (salaId: string) => salas().find((s) => s.id === salaId)?.nome ?? "Chamada";
+  const novaLigacao = (salaId: string, video: boolean, entrada: boolean, outro: string, convite?: Sinal) => {
+    const l = new Ligacao(salaId, video, entrada, outro, {
+      fase: (f, motivo) => {
+        setFase(f);
+        if (f === "fim") { if (motivo) avisar(motivo); setTimeout(() => { if (lig() === l) setLig(null); }, 300); }
+      },
+      midia: (local, remoto) => setMidia({ local, remoto: new MediaStream(remoto.getTracks()) }),
+    }, convite);
+    setMidia({ local: null, remoto: null });
+    setFase(l.fase);
+    setLig(l);
+    return l;
+  };
+  const ligar = (video: boolean) => {
+    const s = sala();
+    if (!s || lig()) return;
+    void novaLigacao(s.id, video, false, s.id).ligar();
+  };
+  const sinalChegou = (s: Sinal) => {
+    const atual = lig();
+    if (atual && s.conteudo?.call_id === atual.callId) return void atual.sinal(s, eu()?.usuario ?? "");
+    if (!conviteValido(s, eu()?.usuario ?? "")) return;
+    if (atual) { void teamsApi.sinalizar(s.sala, "m.call.hangup", { call_id: s.conteudo.call_id, party_id: "ocupado", version: "1", reason: "user_busy" }); return; }
+    novaLigacao(s.sala, temVideo(s.conteudo.offer.sdp), true, s.remetente, s);
+  };
 
   const noFim = () => !rolagem || rolagem.scrollHeight - rolagem.scrollTop - rolagem.clientHeight < 80;
   const descer = () => requestAnimationFrame(() => { if (rolagem) rolagem.scrollTop = rolagem.scrollHeight; });
@@ -102,9 +133,10 @@ export default function Teams() {
       if (salaId() && e.payload.includes(salaId()!)) void carregarNovas();
     });
     const tira2 = await listen<string>("teams-erro", (e) => avisar(e.payload));
+    const tira3 = await listen<Sinal>("teams-chamada", (e) => sinalChegou(e.payload));
     const visivel = () => marcarLida();
     document.addEventListener("visibilitychange", visivel);
-    onCleanup(() => { tira1(); tira2(); document.removeEventListener("visibilitychange", visivel); });
+    onCleanup(() => { tira1(); tira2(); tira3(); lig()?.encerrar(); document.removeEventListener("visibilitychange", visivel); });
   });
 
   const enviar = async () => {
@@ -212,6 +244,10 @@ export default function Teams() {
                         <Show when={s().topico}><span class="topico">{s().topico}</span></Show>
                       </span>
                     </div>
+                    <Show when={!s().convite && s().direta && s().membros <= 2}>
+                      <button class="mini ligar" aria-label="Chamada de voz" title="Chamada de voz" disabled={!!lig()} onClick={() => ligar(false)}>📞</button>
+                      <button class="mini ligar" aria-label="Chamada de vídeo" title="Chamada de vídeo" disabled={!!lig()} onClick={() => ligar(true)}>🎥</button>
+                    </Show>
                     <Show when={!s().convite}>
                       <button class="botao fantasma" onClick={() => setDialogo({ tipo: "convidar" })}>Convidar</button>
                       <button class="botao fantasma" onClick={sairDaSala}>Sair</button>
@@ -266,6 +302,9 @@ export default function Teams() {
       <Show when={dialogo()}>
         {(d) => <DialogoTeams d={d()} sala={sala()} fechar={() => setDialogo(null)} avisar={avisar}
           abrir={async (id) => { await recarregarSalas(); setSalaId(id); }} />}
+      </Show>
+      <Show when={lig()}>
+        {(l) => <TelaChamada lig={l()} nome={nomeDe(l().sala)} fase={fase()} local={midia().local} remoto={midia().remoto} />}
       </Show>
       <Show when={aviso()}><div class="aviso-teams" role="status">{aviso()}</div></Show>
     </div>

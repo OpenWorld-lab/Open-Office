@@ -247,6 +247,14 @@ async fn ligar(app: &AppHandle, t: &Teams, c: Client) {
                     let a = a.clone();
                     async move {
                         let r = &resp.rooms;
+                        // sinais de chamada (m.call.*) vão direto para a tela, já decifrados
+                        for (sala, upd) in r.joined.iter() {
+                            for ev in &upd.timeline.events {
+                                if let Some(c) = sinal_de_chamada(ev.raw().json().get()) {
+                                    let _ = a.emit("teams-chamada", Sinal { sala: sala.to_string(), ..c });
+                                }
+                            }
+                        }
                         let salas: Vec<String> =
                             r.joined.keys().chain(r.invited.keys()).chain(r.left.keys()).map(|x| x.to_string()).collect();
                         if !salas.is_empty() {
@@ -277,6 +285,57 @@ pub async fn recuperar(c: &Client, chave: &str) -> Result<(), String> {
         let t = e.to_string();
         if t.contains("key") || t.contains("Key") { "essa chave de recuperação não confere".into() } else { t }
     })
+}
+
+// ---------- chamadas ----------
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Sinal {
+    pub sala: String,
+    pub tipo: String,
+    pub remetente: String,
+    pub ts: i64,
+    pub conteudo: serde_json::Value,
+}
+
+/// Evento bruto → sinal de chamada (só m.call.*).
+pub fn sinal_de_chamada(json: &str) -> Option<Sinal> {
+    let v: serde_json::Value = serde_json::from_str(json).ok()?;
+    let tipo = v.get("type")?.as_str()?;
+    if !tipo.starts_with("m.call.") {
+        return None;
+    }
+    Some(Sinal {
+        sala: String::new(),
+        tipo: tipo.to_string(),
+        remetente: v.get("sender")?.as_str()?.to_string(),
+        ts: v.get("origin_server_ts").and_then(|t| t.as_i64()).unwrap_or(0),
+        conteudo: v.get("content").cloned().unwrap_or_default(),
+    })
+}
+
+pub async fn sinalizar(c: &Client, id: &str, tipo: &str, conteudo: serde_json::Value) -> Result<(), String> {
+    if !tipo.starts_with("m.call.") {
+        return Err("tipo de sinal inválido".into());
+    }
+    sala_de(c, id)?.send_raw(tipo, conteudo).await.map_err(erro)?;
+    Ok(())
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct Turn {
+    pub uris: Vec<String>,
+    pub usuario: String,
+    pub senha: String,
+}
+
+/// Servidores TURN do próprio servidor Matrix (vazio se ele não tiver).
+pub async fn turn(c: &Client) -> Turn {
+    use matrix_sdk::ruma::api::client::voip::get_turn_server_info::v3::Request;
+    match c.send(Request::new()).await {
+        Ok(r) => Turn { uris: r.uris, usuario: r.username, senha: r.password },
+        Err(_) => Turn::default(),
+    }
 }
 
 // ---------- salas ----------
@@ -426,6 +485,12 @@ pub fn converter(ev: &AnySyncTimelineEvent, eu: &str) -> Option<Msg> {
                 outro => base("texto", outro.body().to_string(), None),
             }),
             AnySyncMessageLikeEvent::RoomEncrypted(_) => Some(base("fechada", String::new(), None)),
+            AnySyncMessageLikeEvent::CallInvite(SyncMessageLikeEvent::Original(o)) => {
+                let tipo = if o.content.offer.sdp.contains("m=video") { "vídeo" } else { "voz" };
+                Some(base("evento", format!("{} começou uma chamada de {tipo}", parte_local(&autor)), None))
+            }
+            AnySyncMessageLikeEvent::CallHangup(_) => Some(base("evento", "Chamada encerrada".into(), None)),
+            AnySyncMessageLikeEvent::CallReject(_) => Some(base("evento", format!("{} recusou a chamada", parte_local(&autor)), None)),
             _ => None,
         },
         AnySyncTimelineEvent::State(s) => match s {
@@ -513,6 +578,17 @@ mod testes {
 
     fn ev(j: serde_json::Value) -> AnySyncTimelineEvent {
         Raw::<AnySyncTimelineEvent>::from_json_string(j.to_string()).unwrap().deserialize().unwrap()
+    }
+
+    #[test]
+    fn le_sinais_de_chamada() {
+        let s = sinal_de_chamada(r#"{"type":"m.call.invite","sender":"@bia:x.org","origin_server_ts":5,"content":{"call_id":"c1","party_id":"p","version":"1","lifetime":60000,"offer":{"type":"offer","sdp":"v=0 m=video"}}}"#).unwrap();
+        assert_eq!((s.tipo.as_str(), s.remetente.as_str(), s.ts), ("m.call.invite", "@bia:x.org", 5));
+        assert_eq!(s.conteudo["call_id"], "c1");
+        assert!(sinal_de_chamada(r#"{"type":"m.room.message","sender":"@bia:x.org","content":{}}"#).is_none());
+        let ev = ev(serde_json::json!({"type":"m.call.invite","event_id":"$9","sender":"@bia:x.org","origin_server_ts":1,
+            "content":{"call_id":"c1","party_id":"p","version":"1","lifetime":60000,"offer":{"type":"offer","sdp":"v=0\r\nm=audio 9\r\nm=video 9\r\n"}}}));
+        assert_eq!(converter(&ev, "@ana:x.org").unwrap().texto, "bia começou uma chamada de vídeo");
     }
 
     #[test]

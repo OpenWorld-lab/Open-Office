@@ -609,6 +609,18 @@ async fn teams_lida(app: tauri::AppHandle, sala: String, evento: String) -> Resu
     teams::marcar_lida(&c, &sala, &evento).await
 }
 
+#[tauri::command]
+async fn teams_sinalizar(app: tauri::AppHandle, sala: String, tipo: String, conteudo: serde_json::Value) -> Result<(), String> {
+    let c = teams::cliente(&app.state::<teams::Teams>()).await?;
+    teams::sinalizar(&c, &sala, &tipo, conteudo).await
+}
+
+#[tauri::command]
+async fn teams_turn(app: tauri::AppHandle) -> Result<teams::Turn, String> {
+    let c = teams::cliente(&app.state::<teams::Teams>()).await?;
+    Ok(teams::turn(&c).await)
+}
+
 // ---------- open-mail ----------
 
 /// Roda o que fala com a rede fora da janela, sem travar a tela.
@@ -1447,6 +1459,8 @@ pub fn run() {
             teams_sair_da_sala,
             teams_convidar,
             teams_lida,
+            teams_sinalizar,
+            teams_turn,
             excel::excel_altura,
             excel::excel_mesclar,
             excel::excel_filtrar,

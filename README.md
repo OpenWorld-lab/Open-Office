@@ -13,7 +13,7 @@ Notas, tarefas, agenda, textos e, aos poucos, textos, planilhas, apresentações
 - **Open Excel:** planilhas com fórmulas em português (`=SOMA(A1:A10)`), formatação, várias abas e gráficos; abre e salva `.xlsx` e `.csv`.
 - **Open Slides:** apresentações com layouts e caixas livres, 6 temas, transições, animações, modo apresentador e PDF; abre e salva `.pptx`.
 - **Open Mail:** e-mail de uma conta que já existe (IMAP e SMTP): pastas, responder, anexos e busca; a senha fica no cofre do sistema.
-- **Open Teams:** conversas e canais pela rede aberta Matrix, cifrados de ponta a ponta, com arquivos e convites.
+- **Open Teams:** conversas e canais pela rede aberta Matrix, cifrados de ponta a ponta, com arquivos, convites e chamadas de voz e vídeo.
 - **Launcher:** busca em tudo com `Ctrl+K`, recentes, tema claro e escuro, backup diário e restauração.
 
 ![Open Notes](docs/imagens/notes.png)

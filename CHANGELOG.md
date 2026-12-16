@@ -1,5 +1,10 @@
 # Registro de decisões
 
+## Chamadas no Open Teams (v0.11.0)
+
+- Chamadas de voz e vídeo entre duas pessoas nas conversas diretas: tocar, atender (com ou sem vídeo), recusar, microfone, câmera, desligar.
+- Decisão: padrão de chamadas 1:1 do Matrix (`m.call.*` versão 1) com WebRTC do próprio WebView, usando o TURN do servidor Matrix; conversa com outros apps Matrix que usam esse padrão. Chamadas em grupo (MatrixRTC) ficam para depois.
+- Testado de ponta a ponta com câmera e microfone de mentira e conexão WebRTC de verdade entre duas janelas.
 ## Open Teams (v0.10.0)
 
 - Novo app: Open Teams, conversas e canais pela rede aberta Matrix, cifrados de ponta a ponta: convites, conversas diretas, arquivos e imagens, não lidas, chave de recuperação.

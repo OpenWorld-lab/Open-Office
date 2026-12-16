@@ -35,6 +35,16 @@ Conversas e canais pela rede aberta **Matrix**, com criptografia de ponta a pont
 - Ao ver a conversa, manda o recibo de leitura da última mensagem.
 - **Ao vivo:** a sincronização roda em segundo plano enquanto o app está aberto (espera de 25 s); quando algo muda, a lista e a conversa aberta se atualizam. Se a rede cair, tenta de novo a cada 10 s e avisa.
 
+## Chamadas (v0.11)
+
+- **Voz e vídeo entre duas pessoas**, nas conversas diretas (📞 e 🎥 no topo). Padrão de chamadas do Matrix (`m.call.*`, versão 1) sobre WebRTC: o sinal passa pela sala (cifrado, se a sala for cifrada); áudio e vídeo vão direto entre os dois, ou pelo servidor TURN que o próprio servidor Matrix oferecer. Sem TURN, só funciona quando os dois se alcançam direto.
+- **Ligar:** pega microfone (e câmera), manda o convite (vale 60 s); sem resposta, desliga com "Ninguém atendeu".
+- **Receber:** tela cheia com toque (dois bipes, sem arquivo de som), **Atender**, **Atender só com voz** (chamada de vídeo) ou **Recusar**. Convite antigo (fora do prazo) não toca. Se atender ou recusar em outro aparelho, aqui para de tocar. Ocupado numa chamada: a nova recebe "ocupado".
+- **Durante:** vídeo da outra pessoa em tela cheia, o seu no canto (espelhado), relógio, microfone, câmera e desligar.
+- Na conversa ficam "começou uma chamada", "recusou" e "Chamada encerrada".
+- Permissão: o sistema pede acesso a microfone e câmera na primeira vez. No Linux, chamadas dependem do WebView do sistema ter WebRTC ligado; se não tiver, aparece o erro.
+- Chamadas em grupo (MatrixRTC) ficam para depois.
+
 ## Fora desta versão
 
-- Chamadas de voz e vídeo, respostas em fio, reações, editar e apagar, digitando…, notificações do sistema, verificação de aparelhos, várias contas, espaços.
+- Chamadas em grupo, compartilhar tela, respostas em fio, reações, editar e apagar, digitando…, notificações do sistema, verificação de aparelhos, várias contas, espaços.
