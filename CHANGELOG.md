@@ -106,3 +106,11 @@
 - **Animações:** só de entrada (aparecer, esmaecer, subir, zoom), uma por clique, na ordem do slide.
 - **Modo apresentador:** a plateia vê uma segunda janela, sem bordas e em tela cheia no outro monitor, sincronizada por eventos do Tauri.
 - **PDF:** pdfmake, um slide por página (720×405 pt), reaproveitando o gerador do Word.
+
+## 2026-12-16 — Recursos que faltavam no Word, Excel e Slides (v0.6.0)
+
+- **Por rodadas:** o pedido foi chegar perto dos programas de escritório mais usados. Decidido fazer por rodadas, os 3 ou 4 recursos que mais fazem falta em cada app, cada rodada com testes e uma versão nova, em vez de tudo de uma vez.
+- **Word:** sumário automático, notas de rodapé e comentários, todos de verdade no `.docx` (conferidos abrindo o arquivo em outro programa de escritório). O sumário do `.docx` é uma lista fixa dos títulos, e não um campo que o outro programa pede para atualizar.
+- **Excel:** classificar (com cabeçalho detectado sozinho), formatação condicional (6 tipos de regra) e congelar painéis. **Filtro ficou para a próxima rodada:** a grade supõe linhas da mesma altura, e esconder linhas pede refazer o desenho dela.
+- **Slides:** girar caixas, guias de alinhamento com encaixe e tabelas. A formatação ainda é por caixa, não por palavra; fica para a próxima rodada.
+- **Pasta de trabalho:** o código saiu de uma pasta temporária, que o Windows limpou no meio do trabalho, para uma pasta permanente.

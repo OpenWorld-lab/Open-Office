@@ -1,7 +1,7 @@
 //! Comandos do open-excel (specs/014): a planilha aberta fica aqui no núcleo; a tela pede o que precisa ver.
 use crate::calc::arquivo::{self, Aberto};
 use crate::calc::formula::Eixo;
-use crate::calc::pasta::{Dados, Estilo, Grafico, Janela, Mudanca, Pasta};
+use crate::calc::pasta::{Dados, Estilo, Grafico, Janela, Mudanca, Pasta, Regra};
 use crate::{agora, word, Estado};
 use base64::Engine;
 use serde::Serialize;
@@ -192,6 +192,31 @@ pub fn excel_formatar(ex: tauri::State<Excel>, aba: usize, area: Area, mudanca: 
         a.pasta.formatar(aba, area, &mudanca)?;
         Ok(a.pasta.dados.estilos.clone())
     })
+}
+
+#[tauri::command]
+pub fn excel_classificar(ex: tauri::State<Excel>, aba: usize, area: Area, coluna: u32, crescente: bool) -> R<(Area, bool)> {
+    com(&ex, |a| {
+        // uma célula só: classifica o bloco de dados em volta dela
+        let area = if area.0 == area.2 && area.1 == area.3 { a.pasta.regiao(aba, area.0, area.1)? } else { area };
+        let cab = a.pasta.classificar(aba, area, coluna, crescente)?;
+        Ok((area, cab))
+    })
+}
+
+#[tauri::command]
+pub fn excel_regras(ex: tauri::State<Excel>, aba: usize) -> R<Vec<Regra>> {
+    com(&ex, |a| Ok(a.pasta.dados.abas.get(aba).map(|x| x.regras.clone()).unwrap_or_default()))
+}
+
+#[tauri::command]
+pub fn excel_regras_definir(ex: tauri::State<Excel>, aba: usize, regras: Vec<Regra>) -> R<()> {
+    com(&ex, |a| a.pasta.definir_regras(aba, regras))
+}
+
+#[tauri::command]
+pub fn excel_congelar(ex: tauri::State<Excel>, aba: usize, linhas: u32, colunas: u32) -> R<()> {
+    com(&ex, |a| a.pasta.congelar(aba, linhas, colunas))
 }
 
 #[tauri::command]

@@ -33,3 +33,9 @@ Apresentações em arquivos `.pptx` no PC, com layouts, caixas livres, temas, tr
 
 - **Apresentar** (F5): tela cheia; avança com →, ↓, espaço, Enter, PageDown ou clique; volta com ←, ↑, PageUp; Esc sai; B escurece a tela.
 - **Modo apresentador**: na janela do app, slide atual, próximo, anotações, cronômetro e número; a plateia vê em tela cheia no outro monitor (janela `open-slides-plateia`, sincronizada por evento). Sem segundo monitor, o modo apresentador serve para ensaiar.
+
+## Girar, guias e tabelas (v0.6)
+
+- **Girar:** qualquer caixa gira pela bolinha acima da seleção (com Shift, de 15 em 15 graus) ou pelo campo de graus. Vai para o `.pptx` (`rot`) e volta ao abrir arquivos de outros programas. O PDF ainda sai sem giro.
+- **Guias de alinhamento:** ao arrastar, a caixa encaixa (até 6 px na tela) nas bordas e no centro do slide e das outras caixas, e uma linha rosa mostra onde. Alt desliga o encaixe.
+- **Tabelas:** elemento novo com células de texto, primeira linha como cabeçalho (cor de destaque do tema), tamanho da letra, linhas e colunas a mais ou a menos. Clique duas vezes para escrever nas células. Vão para o `.pptx` como tabela de verdade e são lidas de arquivos de outros programas.

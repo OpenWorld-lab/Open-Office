@@ -37,3 +37,9 @@ Abre Markdown (com tabelas e listas de tarefas) e salva de volta. Ao salvar em `
 ## Busca
 
 Documentos não entram na busca global nesta versão: eles vivem em arquivos fora do app.
+
+## Sumário, notas de rodapé e comentários (v0.6)
+
+- **Sumário:** bloco que lista os títulos (1 a 3) do documento e se atualiza sozinho. No `.docx` e no PDF sai como lista fixa dos títulos do momento em que salvou; no `.md`, como lista com recuo.
+- **Nota de rodapé:** número sobrescrito no texto, numerado na ordem do documento. No `.docx` vira nota de rodapé de verdade (`footnotes.xml`); no PDF, as notas vão para o fim do documento; no `.md`, `[^n]`.
+- **Comentário:** marca num trecho, com texto e data. Aparece num painel à direita; **Resolver** tira o comentário. No `.docx` vira comentário de verdade (`comments.xml`); o PDF e o `.md` não levam comentários.

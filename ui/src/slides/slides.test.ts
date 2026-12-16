@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
-import { duplicarSlide, moverItem, novaApresentacao, novoSlide, tituloDe, trocarLayout, type Texto } from "./modelo";
+import { duplicarSlide, moverItem, mudarTabela, novaApresentacao, novaTabela, novoSlide, tituloDe, trocarLayout, type Texto } from "./modelo";
 import { PARTE_FIEL, dePptx, enxertar, paraPptx } from "./pptx";
 
 const textos = (s: { elementos: any[] }) => s.elementos.filter((e): e is Texto => e.tipo === "texto");
@@ -64,5 +64,26 @@ describe(".pptx", () => {
     const volta = await dePptx(bytes);
     expect(volta.fiel).toBe(true);
     expect(volta.apresentacao).toEqual(a);
+  });
+  it("grava tabela e caixa girada no .pptx", async () => {
+    const a = novaApresentacao("claro");
+    const s = novoSlide("branco");
+    s.elementos.push({ ...novaTabela(2, 2, 80, 140, 400), id: "tab1", celulas: [["Mês", "Vendas"], ["Jan", "120"]] });
+    s.elementos.push({ id: "f1", tipo: "forma", forma: "retangulo", x: 600, y: 100, w: 100, h: 60, preenchimento: "#ff0000", borda: null, espessura: 1, animacao: "nenhuma", giro: 30 });
+    a.slides.push(s);
+    const bytes = await paraPptx(a);
+    const x = await (await JSZip.loadAsync(bytes)).file("ppt/slides/slide2.xml")!.async("string");
+    expect(x).toContain("<a:tbl>");
+    expect(x).toContain("Vendas");
+    expect(x).toContain('rot="1800000"');
+    expect((await dePptx(bytes)).apresentacao).toEqual(a);
+  });
+  it("tabela ganha e perde linhas e colunas", () => {
+    let t = novaTabela(2, 3, 0, 0, 300);
+    t = mudarTabela(t, false, 2, 1);
+    t = mudarTabela(t, true, 0, -1);
+    expect(t.celulas.length).toBe(3);
+    expect(t.celulas[0].length).toBe(2);
+    expect(mudarTabela(novaTabela(1, 1, 0, 0, 10), true, 0, -1).celulas[0].length).toBe(1);
   });
 });

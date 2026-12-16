@@ -123,3 +123,36 @@ describe("PDF", () => {
     expect(d.content.find((c: any) => c.image).width).toBeLessThan(460);
   });
 });
+
+describe("sumário, notas e comentários", () => {
+  const com = { type: "comentario", attrs: { id: "c1", texto: "Conferir o número", quando: 1765000000000 } };
+  const d: No = {
+    type: "doc",
+    content: [
+      { type: "sumario" },
+      { type: "heading", attrs: { level: 1 }, content: [t("Introdução")] },
+      p(t("Vendas subiram"), { type: "notaRodape", attrs: { texto: "Dados de 2026." } }, t(" muito "), { type: "text", text: "neste ano", marks: [com] }, t(".")),
+      { type: "heading", attrs: { level: 2 }, content: [t("Detalhes")] },
+    ],
+  };
+  it("vão para o .docx de verdade", async () => {
+    const zip = await JSZip.loadAsync(await paraDocx(d, "x", medir));
+    const xml = await zip.file("word/document.xml")!.async("string");
+    expect(xml).toContain("Sumário");
+    expect(xml).toContain("w:footnoteReference");
+    expect(xml).toContain("w:commentRangeStart");
+    expect(await zip.file("word/footnotes.xml")!.async("string")).toContain("Dados de 2026.");
+    expect(await zip.file("word/comments.xml")!.async("string")).toContain("Conferir o número");
+    expect((await deDocx(await paraDocx(d, "x", medir))).doc).toEqual(d);
+  });
+  it("vão para o Markdown e o PDF", () => {
+    const { md } = paraMarkdown(d, "img");
+    expect(md).toContain("- Introdução\n  - Detalhes");
+    expect(md).toContain("Vendas subiram[^1]");
+    expect(md).toContain("[^1]: Dados de 2026.");
+    expect(perdeNoMarkdown(d)).toBe(true);
+    const pdf = JSON.stringify(definicaoPdf(d, "x", new Map()).content);
+    expect(pdf).toContain('"sup":true');
+    expect(pdf).toContain("Dados de 2026.");
+  });
+});

@@ -95,3 +95,19 @@
 @media (prefers-reduced-motion: reduce) {
   .trans-esmaecer, .trans-empurrar, .trans-cobrir, .trans-zoom, .anim-esmaecer, .anim-subir, .anim-zoom { animation-duration: 0.01s; }
 }
+/* tabelas */
+.tabela-el { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; }
+.tabela-el td { padding: 4px 6px; border: 1px solid color-mix(in srgb, var(--borda-tabela) 45%, transparent); vertical-align: middle; overflow-wrap: break-word; line-height: 1.2; }
+.tabela-el tr.cabeca td { font-weight: 700; border-color: transparent; }
+.celula-tabela { width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; resize: none; outline: none; field-sizing: content; }
+.celula-tabela:focus { box-shadow: 0 2px 0 var(--laranja); }
+
+/* girar e guias */
+.alca.giro { left: 50%; top: -26px; border-radius: 50%; cursor: grab; }
+.alca.giro::after { content: ""; position: absolute; left: 3px; top: 8px; width: 1.5px; height: 16px; background: var(--laranja); }
+.guia { position: absolute; z-index: 5; pointer-events: none; background: #e0368c; }
+.guia.v { top: 0; bottom: 0; width: 1px; }
+.guia.h { left: 0; right: 0; height: 1px; }
+
+.giro-campo { display: inline-flex; align-items: center; gap: 4px; color: var(--text2); }
+

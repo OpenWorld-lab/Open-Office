@@ -98,3 +98,22 @@
 .dlg-word footer { display: flex; gap: 8px; margin-top: 14px; }
 .dlg-word .espaco { flex: 1; }
 .aviso-word { position: fixed; left: 50%; bottom: 46px; translate: -50% 0; max-width: 80vw; padding: 10px 16px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); box-shadow: var(--shadow-card); z-index: 30; }
+/* sumário, notas de rodapé e comentários */
+.texto-doc .sumario { margin: 0 0 16px; padding: 12px 16px; border: 1px dashed #c9cdd2; border-radius: 6px; user-select: none; }
+.texto-doc .sumario.ProseMirror-selectednode { outline: 2px solid var(--azul, #2b6cdf); }
+.sumario-titulo { margin-bottom: 6px; font-weight: 700; font-size: 1.25em; }
+.sumario-item { padding: 1px 0; }
+.sumario-item.nivel-1 { font-weight: 600; }
+.sumario-item.nivel-2 { padding-left: 18px; }
+.sumario-item.nivel-3 { padding-left: 36px; font-size: 0.95em; }
+.sumario-vazio { color: #8a8f96; font-size: 0.9em; }
+.texto-doc { counter-reset: nota; }
+.texto-doc .nota-rodape { counter-increment: nota; color: #2b6cdf; font-weight: 600; cursor: pointer; }
+.texto-doc .nota-rodape::after { content: counter(nota); }
+.texto-doc .nota-rodape.ProseMirror-selectednode { outline: 2px solid #2b6cdf; border-radius: 2px; }
+.texto-doc .comentario { background: #fff3c4; border-bottom: 2px solid #f0b400; }
+.painel-comentarios { position: fixed; right: 16px; top: 150px; bottom: 48px; z-index: 6; width: 260px; overflow-y: auto; display: grid; align-content: start; gap: 8px; }
+.comentario-card { padding: 10px 12px; border: 1px solid var(--border); border-left: 3px solid #f0b400; border-radius: 6px; background: var(--bg); box-shadow: var(--shadow-card); font-size: var(--text-muted); }
+.comentario-card .trecho { display: block; width: 100%; padding: 0; border: 0; background: none; color: var(--text3); font: italic var(--text-muted) var(--font); text-align: left; cursor: pointer; }
+.comentario-card p { margin: 6px 0; color: var(--text); white-space: pre-wrap; }
+.comentario-card footer { display: flex; align-items: center; justify-content: space-between; color: var(--text3); }

@@ -35,7 +35,15 @@ export async function definicaoPdf(a: Apresentacao): Promise<any> {
     const pagina: any[] = [{ canvas: [{ type: "rect", x: 0, y: 0, w: LARGURA * K, h: ALTURA * K, color: s.fundo ?? t.fundo }], absolutePosition: { x: 0, y: 0 } }];
     for (const e of s.elementos) {
       if (e.tipo === "forma") pagina.push({ canvas: [forma(e)], absolutePosition: { x: 0, y: 0 } });
-      else if (e.tipo === "imagem") pagina.push({ image: await paraPng(e.src), width: e.w * K, height: e.h * K, absolutePosition: { x: e.x * K, y: e.y * K } });
+      else if (e.tipo === "tabela") {
+        const larg = (e.w * K) / e.celulas[0].length;
+        pagina.push({
+          absolutePosition: { x: e.x * K, y: e.y * K },
+          table: { widths: e.celulas[0].map(() => larg - 8), heights: (e.h * K) / e.celulas.length - 8, body: e.celulas.map((linha, l) => linha.map((c) => ({ text: c || " ", ...(e.cabecalho && l === 0 ? { bold: true, fillColor: t.destaque, color: t.fundo } : { color: t.texto }) }))) },
+          font: FONTE_PDF[t.corpo], fontSize: e.tamanho,
+          layout: { hLineColor: () => t.texto, vLineColor: () => t.texto, hLineWidth: () => 0.75, vLineWidth: () => 0.75, paddingLeft: () => 3.5, paddingRight: () => 3.5, paddingTop: () => 3.5, paddingBottom: () => 3.5 },
+        });
+      } else if (e.tipo === "imagem") pagina.push({ image: await paraPng(e.src), width: e.w * K, height: e.h * K, absolutePosition: { x: e.x * K, y: e.y * K } });
       else if (e.texto.trim()) {
         if (e.fundo) pagina.push({ canvas: [{ type: "rect", x: e.x * K, y: e.y * K, w: e.w * K, h: e.h * K, color: e.fundo }], absolutePosition: { x: 0, y: 0 } });
         const st = e.estilo;

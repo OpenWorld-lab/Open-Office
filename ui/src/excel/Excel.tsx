@@ -7,6 +7,7 @@ import { quandoFoi } from "../kit/tempo";
 import { excelApi, type Estilo, type Formato, type Info, type Mudanca } from "./api";
 import { area, intervaloTexto, lerNome, nome } from "./enderecos";
 import Grade, { type Edicao, type Sel } from "./Grade";
+import Regras from "./Regras";
 import "../word/word.css";
 import "./excel.css";
 
@@ -25,6 +26,7 @@ export default function Excel(props: { caminho: string | null }) {
   const [aviso, setAviso] = createSignal("");
   const [faixa, setFaixa] = createSignal("");
   const [renomeando, setRenomeando] = createSignal<number | null>(null);
+  const [painelRegras, setPainelRegras] = createSignal(false);
   const [recentes, { refetch: recarregarRecentes }] = createResource(() => excelApi.recentes().catch(() => []));
   const [rascunhos, { refetch: recarregarRascunhos }] = createResource(() => excelApi.rascunhos().catch(() => []));
   let espera: ReturnType<typeof setTimeout> | undefined;
@@ -133,6 +135,20 @@ export default function Excel(props: { caminho: string | null }) {
     mudou();
   });
 
+  const classificar = (crescente: boolean) => tentar(async () => {
+    const [area, cab] = await excelApi.classificar(aba(), selArea(), sel().b[1], crescente);
+    setSel({ a: [area[0], area[1]], b: [area[2], area[3]] });
+    mudou();
+    avisar(`Classificado ${crescente ? "de A a Z" : "de Z a A"} pela coluna ${nome(0, sel().b[1]).replace(/\d+$/, "")}${cab ? "; a primeira linha ficou parada (cabeçalho)" : ""}.`);
+  });
+  const congelar = (v: string) => tentar(async () => {
+    const [l, c] = sel().b;
+    const [fl, fc] = v === "linha" ? [1, 0] : v === "coluna" ? [0, 1] : v === "aqui" ? [l, c] : [0, 0];
+    if (v === "aqui" && !l && !c) { avisar("Escolha a célula abaixo e à direita do que vai ficar parado (por exemplo B2)."); return; }
+    await excelApi.congelar(aba(), fl, fc);
+    mudou();
+  });
+
   // ---------- abas ----------
   const novaAba = () => tentar(async () => { const i = await excelApi.abaNova(); mudou(); setAba(i); });
   const renomear = (i: number, n: string) => tentar(async () => { setRenomeando(null); if (n.trim() && n !== info()!.abas[i]) { await excelApi.abaRenomear(i, n); mudou(); } });
@@ -237,6 +253,13 @@ export default function Excel(props: { caminho: string | null }) {
           <select class="campo grafico-tipo" aria-label="Inserir gráfico" value="" onChange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ""; if (v) criarGrafico(v); }}>
             <option value="" disabled>Gráfico…</option><option value="colunas">Colunas</option><option value="barras">Barras</option><option value="linhas">Linhas</option><option value="pizza">Pizza</option>
           </select>
+          <span class="sep" />
+          <B t="A↓Z" titulo="Classificar de A a Z pela coluna da célula ativa" fazer={() => classificar(true)} />
+          <B t="Z↓A" titulo="Classificar de Z a A pela coluna da célula ativa" fazer={() => classificar(false)} />
+          <B t="◐" titulo="Realçar células (formatação condicional)" ligado={painelRegras()} fazer={() => setPainelRegras(!painelRegras())} />
+          <select class="campo" aria-label="Congelar painéis" value="" onChange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ""; if (v) congelar(v); }}>
+            <option value="" disabled>Congelar…</option><option value="linha">Primeira linha</option><option value="coluna">Primeira coluna</option><option value="aqui">Acima e à esquerda da célula</option><option value="nada">Descongelar</option>
+          </select>
         </div>
         <div class="barra-formula">
           <input class="nome-celula" aria-label="Célula" value={intervaloTexto(selArea())}
@@ -256,6 +279,9 @@ export default function Excel(props: { caminho: string | null }) {
         </Show>
         <Show when={aba() === 0}>
           <Grade aba={0} estilos={estilos()} versao={versao()} sel={sel()} setSel={setSel} edicao={edicao()} setEdicao={setEdicao} confirmar={confirmar} mudou={mudou} avisar={avisar} />
+        </Show>
+        <Show when={painelRegras()}>
+          <Regras aba={aba()} area={selArea()} fechar={() => setPainelRegras(false)} mudou={mudou} avisar={avisar} />
         </Show>
         <footer class="rodape-excel">
           <div class="abas" role="tablist">

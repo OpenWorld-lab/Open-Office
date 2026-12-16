@@ -74,3 +74,24 @@
 .status-excel.erro { color: var(--danger, #b42318); font-weight: 600; }
 .rodape-excel .pos { min-width: 48px; color: var(--text3); font-family: var(--font-mono, monospace); text-align: right; }
 .aviso-excel { position: fixed; left: 50%; bottom: 48px; transform: translateX(-50%); z-index: 30; max-width: 560px; padding: 10px 16px; border-radius: var(--radius-button); background: #1b1b1b; color: #fff; font-size: var(--text-muted); box-shadow: var(--shadow-card); }
+/* painéis congelados */
+.congeladas { position: absolute; z-index: 3; background: #fff; overflow: hidden; }
+.linhas-fixas { left: 0; box-shadow: 0 2px 0 #b9bdb6; }
+.colunas-fixas { top: 0; box-shadow: 2px 0 0 #b9bdb6; }
+.canto-fixo { z-index: 4; box-shadow: 2px 2px 0 #b9bdb6; }
+.cab-lin.fixo, .cab-col.fixo { z-index: 5; }
+.cab-col.fixo { position: absolute; }
+
+/* formatação condicional */
+.painel-regras { position: fixed; right: 16px; top: 150px; z-index: 25; width: 330px; display: grid; gap: 10px; padding: 14px; }
+.painel-regras header { display: flex; justify-content: space-between; align-items: center; }
+.painel-regras .dica { margin: 0; color: var(--text3); font-size: var(--text-muted); }
+.linha-regra { display: flex; gap: 6px; align-items: center; }
+.linha-regra .campo { min-width: 0; flex: 1; }
+.cores-regra { display: flex; gap: 6px; }
+.cores-regra button { flex: 1; padding: 6px 0; border: 1px solid var(--border); border-radius: 6px; font: 600 12px var(--font); cursor: pointer; }
+.cores-regra button.ligado { outline: 2px solid var(--verde); outline-offset: 1px; }
+.lista-regras { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--text-muted); }
+.lista-regras li { display: flex; align-items: center; gap: 8px; }
+.lista-regras li span:nth-child(2) { flex: 1; }
+.amostra-regra { padding: 1px 6px; border: 1px solid var(--border); border-radius: 4px; font-weight: 600; }

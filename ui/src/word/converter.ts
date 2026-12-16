@@ -1,7 +1,7 @@
 // Converte o documento do editor (JSON do TipTap) para .docx, .md e PDF, e lê .docx (specs/013).
 import JSZip from "jszip";
 import {
-  AlignmentType, Document, ExternalHyperlink, HeadingLevel, ImageRun, LevelFormat, Packer, PageBreak, Paragraph,
+  AlignmentType, CommentRangeEnd, CommentRangeStart, CommentReference, Document, ExternalHyperlink, FootnoteReferenceRun, HeadingLevel, ImageRun, LevelFormat, Packer, PageBreak, Paragraph,
   ShadingType, Table, TableCell, TableRow, TextRun, WidthType, type ParagraphChild,
 } from "docx";
 import { LARGURA_UTIL } from "./pagina";
@@ -40,6 +40,32 @@ export function tituloDe(doc: No): string {
   return "";
 }
 
+/** Títulos do documento, na ordem, para o sumário. */
+export function titulosDe(doc: No): { nivel: number; texto: string }[] {
+  return (doc.content ?? []).filter((n) => n.type === "heading").map((n) => ({ nivel: n.attrs?.level ?? 1, texto: textoDe(n).trim() })).filter((t) => t.texto);
+}
+
+/** Comentários do documento: um por id, com o trecho marcado. */
+export function comentariosDe(doc: No): { id: string; texto: string; quando: number; trecho: string }[] {
+  const mapa = new Map<string, { id: string; texto: string; quando: number; trecho: string }>();
+  const ver = (n: No) => {
+    const c = n.marks?.find((m) => m.type === "comentario")?.attrs;
+    if (c?.id && n.text) {
+      const x = mapa.get(c.id) ?? { id: c.id, texto: c.texto ?? "", quando: c.quando ?? 0, trecho: "" };
+      x.trecho += n.text;
+      mapa.set(c.id, x);
+    }
+    (n.content ?? []).forEach(ver);
+  };
+  ver(doc);
+  return [...mapa.values()];
+}
+
+/** Notas de rodapé e comentários juntados enquanto o documento é convertido. */
+type Extras = { notas: string[]; comentarios: Map<string, { n: number; texto: string; quando: number }>; titulos: { nivel: number; texto: string }[] };
+let extras: Extras = { notas: [], comentarios: new Map(), titulos: [] };
+const comecarExtras = (doc: No) => { extras = { notas: [], comentarios: new Map(), titulos: titulosDe(doc) }; };
+
 // ---------- imagens ----------
 
 export type Medida = { largura: number; altura: number };
@@ -74,10 +100,20 @@ const ALINHAMENTO: Record<string, (typeof AlignmentType)[keyof typeof AlignmentT
 
 function runsDocx(nos: No[] | undefined, imagens: Map<string, Medida>, base: { italico?: boolean } = {}): ParagraphChild[] {
   const saida: ParagraphChild[] = [];
-  for (const n of nos ?? []) {
+  const lista = nos ?? [];
+  const idCom = (n?: No) => marca(n ?? { type: "" }, "comentario")?.attrs?.id as string | undefined;
+  for (const [i, n] of lista.entries()) {
     if (n.type === "hardBreak") { saida.push(new TextRun({ text: "", break: 1 })); continue; }
     if (n.type === "image") { const r = imagemDocx(n, imagens); if (r) saida.push(r); continue; }
+    if (n.type === "notaRodape") { extras.notas.push(n.attrs?.texto ?? ""); saida.push(new FootnoteReferenceRun(extras.notas.length)); continue; }
     if (n.type !== "text" || !n.text) continue;
+    const com = marca(n, "comentario")?.attrs;
+    let numCom = -1;
+    if (com?.id) {
+      if (!extras.comentarios.has(com.id)) extras.comentarios.set(com.id, { n: extras.comentarios.size, texto: com.texto ?? "", quando: com.quando ?? Date.now() });
+      numCom = extras.comentarios.get(com.id)!.n;
+      if (idCom(lista[i - 1]) !== com.id) saida.push(new CommentRangeStart(numCom) as any);
+    }
     const s = estilo(n);
     const realce = marca(n, "highlight");
     const run = new TextRun({
@@ -93,6 +129,10 @@ function runsDocx(nos: No[] | undefined, imagens: Map<string, Medida>, base: { i
     });
     const link = marca(n, "link")?.attrs?.href;
     saida.push(link ? new ExternalHyperlink({ link, children: [run] }) : run);
+    if (numCom >= 0 && idCom(lista[i + 1]) !== com!.id) {
+      saida.push(new CommentRangeEnd(numCom) as any);
+      saida.push(new TextRun({ children: [new CommentReference(numCom)] }));
+    }
   }
   return saida;
 }
@@ -153,6 +193,11 @@ function blocosDocx(nos: No[] | undefined, imagens: Map<string, Medida>, nivel =
       case "quebraPagina":
         saida.push(new Paragraph({ children: [new PageBreak()] }));
         break;
+      case "sumario":
+        saida.push(new Paragraph({ children: [new TextRun({ text: "Sumário", bold: true, size: 32 })], spacing: { after: 160 } }));
+        for (const t of extras.titulos) saida.push(new Paragraph({ children: [new TextRun({ text: t.texto, bold: t.nivel === 1 || undefined })], indent: { left: 360 * (t.nivel - 1) }, spacing: { after: 60 } }));
+        saida.push(new Paragraph(""));
+        break;
       case "codeBlock":
         saida.push(new Paragraph({ children: [new TextRun({ text: textoDe(n), font: "Roboto Mono" })] }));
         break;
@@ -176,6 +221,8 @@ async function sha256(texto: string): Promise<string> {
 export async function paraDocx(doc: No, titulo: string, medir: (src: string) => Promise<Medida> = medirImagem): Promise<Uint8Array> {
   const imagens = new Map<string, Medida>();
   for (const src of new Set(imagensDe(doc))) imagens.set(src, await medir(src));
+  comecarExtras(doc);
+  const corpo = blocosDocx(doc.content, imagens);
   const niveis = (formato: (typeof LevelFormat)[keyof typeof LevelFormat], textos: string[]) =>
     textos.map((text, level) => ({ level, format: formato, text, alignment: AlignmentType.START, style: { paragraph: { indent: { left: 720 * (level + 1), hanging: 360 } } } }));
   const documento = new Document({
@@ -188,9 +235,11 @@ export async function paraDocx(doc: No, titulo: string, medir: (src: string) => 
         { reference: "marcadores", levels: niveis(LevelFormat.BULLET, ["•", "◦", "▪"]) },
       ],
     },
+    footnotes: Object.fromEntries(extras.notas.map((t, i) => [i + 1, { children: [new Paragraph(t)] }])),
+    comments: { children: [...extras.comentarios.values()].map((c) => ({ id: c.n, author: "Open Word", initials: "OW", date: new Date(c.quando || Date.now()), children: [new Paragraph(c.texto)] })) },
     sections: [{
       properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1417, bottom: 1417, left: 1417, right: 1417 } } },
-      children: blocosDocx(doc.content, imagens),
+      children: corpo,
     }],
   });
   const zip = await JSZip.loadAsync(await (await Packer.toBlob(documento)).arrayBuffer());
@@ -232,9 +281,10 @@ export function tarefasDoMarkdown(html: string): string {
   });
 }
 
-function inlineMd(nos: No[] | undefined, imagens: (src: string, alt: string) => string): string {
+function inlineMd(nos: No[] | undefined, imagens: (src: string, alt: string) => string, notas: string[] = []): string {
   return (nos ?? []).map((n) => {
     if (n.type === "hardBreak") return "  \n";
+    if (n.type === "notaRodape") { notas.push(n.attrs?.texto ?? ""); return `[^${notas.length}]`; }
     if (n.type === "image") return imagens(n.attrs?.src ?? "", n.attrs?.alt ?? "");
     if (n.type !== "text") return "";
     let t = (n.text ?? "").replace(/([\\`*_[\]#<>])/g, "\\$1");
@@ -258,20 +308,23 @@ export function paraMarkdown(doc: No, pasta: string): { md: string; imagens: [st
     imagens.push([nome, m[2]]);
     return `![${alt}](${encodeURI(pasta)}/${nome})`;
   };
+  const notas: string[] = [];
+  const inl = (nos: No[] | undefined, im: typeof img) => inlineMd(nos, im, notas);
   const bloco = (n: No, recuo = ""): string => {
     switch (n.type) {
-      case "paragraph": return recuo + inlineMd(n.content, img);
-      case "heading": return "#".repeat(n.attrs?.level ?? 1) + " " + inlineMd(n.content, img);
+      case "sumario": return titulosDe(doc).map((t) => "  ".repeat(t.nivel - 1) + "- " + t.texto).join("\n");
+      case "paragraph": return recuo + inl(n.content, img);
+      case "heading": return "#".repeat(n.attrs?.level ?? 1) + " " + inl(n.content, img);
       case "blockquote": return (n.content ?? []).map((c) => bloco(c)).join("\n\n").split("\n").map((l) => "> " + l).join("\n");
       case "bulletList": case "orderedList": case "taskList":
         return (n.content ?? []).map((item, i) => {
           const marcador = n.type === "orderedList" ? `${(n.attrs?.start ?? 1) + i}. ` : n.type === "taskList" ? `- [${item.attrs?.checked ? "x" : " "}] ` : "- ";
           const [primeiro, ...resto] = item.content ?? [];
           const sub = resto.map((r) => bloco(r, recuo + "  ")).join("\n");
-          return recuo + marcador + inlineMd(primeiro?.content, img) + (sub ? "\n" + sub : "");
+          return recuo + marcador + inl(primeiro?.content, img) + (sub ? "\n" + sub : "");
         }).join("\n");
       case "table": {
-        const linhas = (n.content ?? []).map((r) => (r.content ?? []).map((c) => (c.content ?? []).map((p) => inlineMd(p.content, img)).join(" ").replace(/\|/g, "\\|").replace(/\n/g, " ")));
+        const linhas = (n.content ?? []).map((r) => (r.content ?? []).map((c) => (c.content ?? []).map((p) => inl(p.content, img)).join(" ").replace(/\|/g, "\\|").replace(/\n/g, " ")));
         if (!linhas.length) return "";
         const cols = Math.max(...linhas.map((l) => l.length));
         const fmt = (l: string[]) => "| " + Array.from({ length: cols }, (_, i) => l[i] ?? "").join(" | ") + " |";
@@ -284,7 +337,8 @@ export function paraMarkdown(doc: No, pasta: string): { md: string; imagens: [st
       default: return "";
     }
   };
-  const md = (doc.content ?? []).map((n) => bloco(n)).filter((b) => b !== "").join("\n\n") + "\n";
+  let md = (doc.content ?? []).map((n) => bloco(n)).filter((b) => b !== "").join("\n\n") + "\n";
+  if (notas.length) md += "\n" + notas.map((t, i) => `[^${i + 1}]: ${t}`).join("\n") + "\n";
   return { md, imagens };
 }
 
@@ -293,7 +347,8 @@ export function perdeNoMarkdown(doc: No): boolean {
   let perde = false;
   const ver = (n: No) => {
     if (n.attrs?.textAlign && n.attrs.textAlign !== "left") perde = true;
-    if (n.marks?.some((m) => ["underline", "highlight"].includes(m.type) || (m.type === "textStyle" && Object.values(m.attrs ?? {}).some(Boolean)))) perde = true;
+    if (n.type === "notaRodape" || n.type === "sumario") perde = true;
+    if (n.marks?.some((m) => ["underline", "highlight", "comentario"].includes(m.type) || (m.type === "textStyle" && Object.values(m.attrs ?? {}).some(Boolean)))) perde = true;
     (n.content ?? []).forEach(ver);
   };
   ver(doc);
@@ -308,6 +363,7 @@ function runsPdf(nos: No[] | undefined, base: Record<string, any> = {}): any[] {
   const saida: any[] = [];
   for (const n of nos ?? []) {
     if (n.type === "hardBreak") { saida.push({ text: "\n" }); continue; }
+    if (n.type === "notaRodape") { extras.notas.push(n.attrs?.texto ?? ""); saida.push({ ...base, text: String(extras.notas.length), sup: true }); continue; }
     if (n.type !== "text" || !n.text) continue;
     const s = estilo(n);
     const dec = [marca(n, "underline") || marca(n, "link") ? "underline" : null, marca(n, "strike") ? "lineThrough" : null].filter(Boolean);
@@ -386,6 +442,11 @@ function blocosPdf(nos: No[] | undefined, imagens: Map<string, Medida>): any[] {
       case "quebraPagina":
         saida.push({ text: "", pageBreak: "after" });
         break;
+      case "sumario":
+        saida.push({ text: "Sumário", bold: true, fontSize: 16, margin: [0, 0, 0, 8] });
+        for (const t of extras.titulos) saida.push({ text: t.texto, bold: t.nivel === 1 || undefined, margin: [14 * (t.nivel - 1), 0, 0, 3] });
+        saida.push({ text: " ", margin: [0, 0, 0, 6] });
+        break;
       case "codeBlock":
         saida.push({ text: textoDe(n), font: "RobotoMono", fontSize: 10, background: "#f1f3f5", margin: [0, 0, 0, 6] });
         break;
@@ -396,12 +457,18 @@ function blocosPdf(nos: No[] | undefined, imagens: Map<string, Medida>): any[] {
 
 /** Definição do PDF: A4, margens de 2,5 cm, as fontes do editor. */
 export function definicaoPdf(doc: No, titulo: string, imagens: Map<string, Medida>): any {
+  comecarExtras(doc);
+  const content = blocosPdf(doc.content, imagens);
+  if (extras.notas.length) {
+    content.push({ canvas: [{ type: "line", x1: 0, y1: 0, x2: 150, y2: 0, lineWidth: 0.5, lineColor: "#888888" }], margin: [0, 14, 0, 6] });
+    extras.notas.forEach((t, i) => content.push({ text: [{ text: `${i + 1} `, sup: true }, t], fontSize: 9.5, margin: [0, 0, 0, 2] }));
+  }
   return {
     pageSize: "A4",
     pageMargins: [70.87, 70.87, 70.87, 70.87],
     info: { title: titulo, creator: "Open Word" },
     defaultStyle: { font: "Roboto", fontSize: 12, lineHeight: 1.25 },
-    content: blocosPdf(doc.content, imagens),
+    content,
   };
 }
 

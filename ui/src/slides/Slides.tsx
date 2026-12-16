@@ -9,8 +9,8 @@ import { deBase64, nomeDoArquivo, paraBase64, semExtensao, wordApi } from "../wo
 import { lerImagem, slidesApi } from "./api";
 import Apresentar, { type Estado } from "./Apresentar";
 import {
-  ALTURA, LARGURA, LAYOUTS, TEMAS, caixaTexto, dentro, duplicarSlide, moverItem, novaApresentacao, novoId, novoSlide, tema, tituloDe, trocarLayout,
-  type Animacao, type Apresentacao, type Elemento, type EstiloTexto, type Fonte, type Layout, type Slide, type TipoForma, type Transicao,
+  ALTURA, LARGURA, LAYOUTS, TEMAS, caixaTexto, dentro, duplicarSlide, moverItem, mudarTabela, novaApresentacao, novaTabela, novoId, novoSlide, tema, tituloDe, trocarLayout,
+  type Animacao, type Apresentacao, type Elemento, type EstiloTexto, type Fonte, type Layout, type Slide, type Tabela, type TipoForma, type Transicao,
 } from "./modelo";
 import { dePptx, paraPptx } from "./pptx";
 import Vista from "./Vista";
@@ -39,6 +39,7 @@ export default function Slides(props: { caminho: string | null }) {
   const [palco, setPalco] = createSignal({ w: 900, h: 520 });
   const [apresentando, setApresentando] = createSignal<{ inicio: number; apresentador: boolean } | null>(null);
   const [arrastandoSlide, setArrastandoSlide] = createSignal<number | null>(null);
+  const [guias, setGuias] = createSignal<{ v: number[]; h: number[] }>({ v: [], h: [] });
   const [recentes, { refetch: recarregarRecentes }] = createResource(() => slidesApi.recentes().catch(() => []));
   const [rascunhos, { refetch: recarregarRascunhos }] = createResource(() => slidesApi.rascunhos().catch(() => []));
   let areaPalco!: HTMLDivElement;
@@ -237,9 +238,26 @@ export default function Slides(props: { caminho: string | null }) {
     mudarSlide((s) => { const e = s.elementos.find((x) => x.id === id)!; const resto = s.elementos.filter((x) => x.id !== id); return { ...s, elementos: frente ? [...resto, e] : [e, ...resto] }; });
   };
   const colarEl = (e: Elemento) => inserir({ ...structuredClone(e), id: novoId(), x: e.x + 20, y: e.y + 20 });
+  const inserirTabela = (v: string) => { const [l, c] = v.split("x").map(Number); inserir(novaTabela(l, c, 80, 140, 800)); };
+  const mudarTab = (f: (t: Tabela) => Tabela) => { const e = elSel(); if (e?.tipo === "tabela") mudarEl(e.id, f(e)); };
+
+  /** Encaixa a caixa nas bordas e no centro do slide e das outras caixas (até 6 px). */
+  function encaixar(id: string, x: number, y: number, w: number, h: number) {
+    const alvosV = [0, LARGURA / 2, LARGURA], alvosH = [0, ALTURA / 2, ALTURA];
+    for (const o of slide()!.elementos) if (o.id !== id) { alvosV.push(o.x, o.x + o.w / 2, o.x + o.w); alvosH.push(o.y, o.y + o.h / 2, o.y + o.h); }
+    const lim = 6 / escala() * 0.75;
+    const melhor = (pos: number[], alvos: number[]) => {
+      let m: { d: number; a: number } | null = null;
+      for (const p of pos) for (const a of alvos) { const d = a - p; if (Math.abs(d) <= lim && (!m || Math.abs(d) < Math.abs(m.d))) m = { d, a }; }
+      return m;
+    };
+    const mv = melhor([x, x + w / 2, x + w], alvosV), mh = melhor([y, y + h / 2, y + h], alvosH);
+    setGuias({ v: mv ? [mv.a] : [], h: mh ? [mh.a] : [] });
+    return { x: x + (mv?.d ?? 0), y: y + (mh?.d ?? 0) };
+  }
 
   // ---------- arrastar e redimensionar ----------
-  function arrastar(ev: MouseEvent, id: string, alca?: (typeof ALCAS)[number]) {
+  function arrastar(ev: MouseEvent, id: string, alca?: (typeof ALCAS)[number] | "giro") {
     if (ev.button !== 0 || !slide()) return;
     if (editando() === id) return;
     ev.preventDefault();
@@ -255,7 +273,16 @@ export default function Slides(props: { caminho: string | null }) {
       if (!guardou && Math.abs(dx) + Math.abs(dy) < 2) return;
       if (!guardou) { guardarPasso(); guardou = true; }
       let { x, y, w, h } = e0;
-      if (!alca) { x += dx; y += dy; }
+      if (alca === "giro") {
+        const r = areaPalco.querySelector(".moldura")!.getBoundingClientRect();
+        const cx = r.left + (e0.x + e0.w / 2) * escala(), cy = r.top + (e0.y + e0.h / 2) * escala();
+        let g = Math.round((Math.atan2(m.clientY - cy, m.clientX - cx) * 180) / Math.PI + 90);
+        if (m.shiftKey) g = Math.round(g / 15) * 15;
+        g = ((g % 360) + 360) % 360;
+        mudarEl(id, { giro: g > 357 || g < 3 ? 0 : g }, false);
+        return;
+      }
+      if (!alca) { x += dx; y += dy; if (!m.altKey) ({ x, y } = encaixar(id, x, y, w, h)); }
       else {
         if (alca.includes("e")) w = Math.max(10, e0.w + dx);
         if (alca.includes("s")) h = Math.max(e0.tipo === "forma" && e0.forma === "linha" ? 0 : 10, e0.h + dy);
@@ -265,13 +292,13 @@ export default function Slides(props: { caminho: string | null }) {
       }
       mudarEl(id, { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) }, false);
     };
-    const soltar = () => { window.removeEventListener("mousemove", mover); window.removeEventListener("mouseup", soltar); };
+    const soltar = () => { setGuias({ v: [], h: [] }); window.removeEventListener("mousemove", mover); window.removeEventListener("mouseup", soltar); };
     window.addEventListener("mousemove", mover);
     window.addEventListener("mouseup", soltar);
   }
   const editar = (id: string) => {
     const e = slide()?.elementos.find((x) => x.id === id);
-    if (e?.tipo !== "texto") return;
+    if (e?.tipo !== "texto" && e?.tipo !== "tabela") return;
     guardarPasso();
     setSel(id);
     setEditando(id);
@@ -401,6 +428,7 @@ export default function Slides(props: { caminho: string | null }) {
   );
   const texto = () => { const e = elSel(); return e?.tipo === "texto" ? e : null; };
   const forma = () => { const e = elSel(); return e?.tipo === "forma" ? e : null; };
+  const tabela = () => { const e = elSel(); return e?.tipo === "tabela" ? e : null; };
   return (
     <div class="slides">
       <Show when={apresentando() && ap()}>
@@ -460,6 +488,7 @@ export default function Slides(props: { caminho: string | null }) {
           <B t="T" classe="b" titulo="Caixa de texto" fazer={inserirTexto} />
           <B t="▣" titulo="Imagem" fazer={() => entradaImagem.click()} />
           <Menu rotulo="Forma" titulo="Inserir forma" opcoes={FORMAS} fazer={(v) => inserirForma(v as TipoForma)} />
+          <Menu rotulo="Tabela" titulo="Inserir tabela" opcoes={[["2x2", "2 × 2"], ["3x3", "3 × 3"], ["4x3", "4 linhas × 3 colunas"], ["5x4", "5 linhas × 4 colunas"], ["6x5", "6 linhas × 5 colunas"]]} fazer={inserirTabela} />
           <input ref={entradaImagem} type="file" accept="image/*" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ""; if (f) tentar(() => inserirImagem(f)); }} />
           <span class="sep" />
           <Show when={!elSel()}>
@@ -501,8 +530,17 @@ export default function Slides(props: { caminho: string | null }) {
             <label class="ferr cor" title="Cor da borda"><span style={{ "border-color": x().borda ?? "transparent" }}>▢</span><input type="color" aria-label="Cor da borda" value={x().borda ?? "#000000"} onChange={(ev) => mudarEl(x().id, { borda: ev.currentTarget.value } as Partial<Elemento>)} /></label>
             <input class="campo tamanho" type="number" min="0" max="40" aria-label="Espessura da borda" title="Espessura da borda" value={x().espessura} onChange={(ev) => mudarEl(x().id, { espessura: Math.max(0, Number(ev.currentTarget.value) || 0) } as Partial<Elemento>)} />
           </>}</Show>
+          <Show when={tabela()}>{(x) => <>
+            <input class="campo tamanho" type="number" min="6" max="72" aria-label="Tamanho da letra da tabela" title="Tamanho da letra" value={x().tamanho} onChange={(ev) => mudarTab((t) => ({ ...t, tamanho: Math.max(6, Math.min(72, Number(ev.currentTarget.value) || 16)) }))} />
+            <B t="▤" titulo="Primeira linha como cabeçalho" ligado={x().cabecalho} fazer={() => mudarTab((t) => ({ ...t, cabecalho: !t.cabecalho }))} />
+            <B t="+≡" titulo="Linha a mais no fim" fazer={() => mudarTab((t) => mudarTabela(t, false, t.celulas.length, 1))} />
+            <B t="−≡" titulo="Tirar a última linha" fazer={() => mudarTab((t) => mudarTabela(t, false, t.celulas.length - 1, -1))} />
+            <B t="+⦀" titulo="Coluna a mais no fim" fazer={() => mudarTab((t) => mudarTabela(t, true, t.celulas[0].length, 1))} />
+            <B t="−⦀" titulo="Tirar a última coluna" fazer={() => mudarTab((t) => mudarTabela(t, true, t.celulas[0].length - 1, -1))} />
+          </>}</Show>
           <Show when={elSel()}>{(e) => <>
             <span class="sep" />
+            <label class="giro-campo" title="Girar (graus). Arraste a bolinha de cima; com Shift vai de 15 em 15.">⟳<input class="campo tamanho" type="number" min="-360" max="360" aria-label="Girar em graus" value={e().giro ?? 0} onChange={(ev) => mudarEl(e().id, { giro: ((Number(ev.currentTarget.value) || 0) % 360 + 360) % 360 })} /></label>
             <select class="campo" aria-label="Animação" title="Animação de entrada (um clique cada)" value={e().animacao} onChange={(ev) => mudarEl(e().id, { animacao: ev.currentTarget.value as Animacao })}>
               <For each={ANIMACOES}>{([v, n]) => <option value={v}>{n}</option>}</For>
             </select>
@@ -541,11 +579,15 @@ export default function Slides(props: { caminho: string | null }) {
                 <div class="moldura" style={{ width: `${LARGURA * escala()}px`, height: `${ALTURA * escala()}px` }}>
                   <Vista slide={s()} tema={t()} escala={escala()} dicas editando={editando()}
                     aoEditar={(tx) => editando() && mudarEl(editando()!, { texto: tx } as Partial<Elemento>, false)}
-                    aoApertar={(ev, id) => arrastar(ev, id)} aoDuplo={editar} />
+                    aoApertar={(ev, id) => arrastar(ev, id)} aoDuplo={editar}
+                    aoEditarCelula={(l, c, tx) => { const id = editando(); if (id) mudarEl(id, (el) => el.tipo === "tabela" ? { ...el, celulas: el.celulas.map((li, i) => i === l ? li.map((v, j) => (j === c ? tx : v)) : li) } : el, false); }} />
+                  <For each={guias().v}>{(x) => <div class="guia v" style={{ left: `${x * escala()}px` }} />}</For>
+                  <For each={guias().h}>{(y) => <div class="guia h" style={{ top: `${y * escala()}px` }} />}</For>
                   <Show when={elSel()}>{(e) => (
-                    <div class="caixa-sel" classList={{ editando: editando() === e().id }} style={{ left: `${e().x * escala()}px`, top: `${e().y * escala()}px`, width: `${e().w * escala()}px`, height: `${e().h * escala()}px` }}>
+                    <div class="caixa-sel" classList={{ editando: editando() === e().id }} style={{ left: `${e().x * escala()}px`, top: `${e().y * escala()}px`, width: `${e().w * escala()}px`, height: `${e().h * escala()}px`, transform: e().giro ? `rotate(${e().giro}deg)` : undefined }}>
                       <Show when={editando() !== e().id}>
                         <For each={ALCAS}>{(a) => <span class={`alca ${a}`} onMouseDown={(ev) => arrastar(ev, e().id, a)} />}</For>
+                        <span class="alca giro" title="Girar" onMouseDown={(ev) => arrastar(ev, e().id, "giro")} />
                       </Show>
                     </div>
                   )}</Show>

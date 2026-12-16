@@ -76,7 +76,7 @@ export async function paraPptx(a: Apresentacao): Promise<Uint8Array> {
     const sl = p.addSlide();
     sl.background = { color: hex(s.fundo ?? t.fundo) };
     for (const e of s.elementos) {
-      const pos = { x: e.x * POL, y: e.y * POL, w: Math.max(e.w, 1) * POL, h: Math.max(e.h, 0) * POL, objectName: `os-${e.id}` };
+      const pos = { x: e.x * POL, y: e.y * POL, w: Math.max(e.w, 1) * POL, h: Math.max(e.h, 0) * POL, objectName: `os-${e.id}`, rotate: e.giro || undefined };
       if (e.tipo === "texto") {
         if (!e.texto.trim()) continue; // caixa vazia do layout só aparece na edição
         const linhas = e.texto.split("\n");
@@ -92,6 +92,12 @@ export async function paraPptx(a: Apresentacao): Promise<Uint8Array> {
         );
       } else if (e.tipo === "imagem") {
         sl.addImage({ data: e.src, ...pos });
+      } else if (e.tipo === "tabela") {
+        const borda = { type: "solid", pt: 0.75, color: hex(t.texto) };
+        sl.addTable(
+          e.celulas.map((linha, l) => linha.map((c) => ({ text: c, options: e.cabecalho && l === 0 ? { bold: true, fill: { color: hex(t.destaque) }, color: hex(t.fundo) } : {} }))) as any,
+          { x: pos.x, y: pos.y, w: pos.w, h: pos.h, objectName: pos.objectName, fontFace: t.corpo, fontSize: e.tamanho, color: hex(t.texto), border: [borda, borda, borda, borda], margin: 4, valign: "middle" } as any,
+        );
       } else {
         sl.addShape(FORMAS[e.forma] as any, {
           ...pos,
@@ -118,7 +124,7 @@ export async function paraPptx(a: Apresentacao): Promise<Uint8Array> {
 
 // ---------- ler ----------
 
-type Caixa = { x: number; y: number; w: number; h: number };
+type Caixa = { x: number; y: number; w: number; h: number; giro?: number };
 type Contexto = { zip: JSZip; cores: Record<string, string>; k: number; dx: number; dy: number; avisos: Set<string> };
 
 const filhos = (el: Element | null | undefined, nome: string): Element[] => (el ? [...el.children].filter((c) => c.tagName === nome) : []);
@@ -163,7 +169,8 @@ function caixaDe(xfrm: Element | null, ctx: Contexto): Caixa | null {
   const off = filho(xfrm, "a:off"), ext = filho(xfrm, "a:ext");
   if (!off || !ext) return null;
   const n = (e: Element, a: string) => Number(e.getAttribute(a) ?? 0);
-  return { x: n(off, "x") / EMU * ctx.k + ctx.dx, y: n(off, "y") / EMU * ctx.k + ctx.dy, w: n(ext, "cx") / EMU * ctx.k, h: n(ext, "cy") / EMU * ctx.k };
+  const rot = Number(xfrm?.getAttribute("rot") ?? 0) / 60000;
+  return { x: n(off, "x") / EMU * ctx.k + ctx.dx, y: n(off, "y") / EMU * ctx.k + ctx.dy, w: n(ext, "cx") / EMU * ctx.k, h: n(ext, "cy") / EMU * ctx.k, ...(rot ? { giro: Math.round(rot * 10) / 10 } : {}) };
 }
 
 type Ph = { tipo: string; idx: string; caixa: Caixa | null };
@@ -239,7 +246,7 @@ async function elementosDe(arvore: Element, arquivo: string, r: Map<string, { al
       if (off && ext && chOff && chExt) {
         const n = (e: Element, a: string) => Number(e.getAttribute(a) ?? 0) / EMU * ctx.k;
         const sx = n(ext, "cx") / (n(chExt, "cx") || 1), sy = n(ext, "cy") / (n(chExt, "cy") || 1);
-        sub = (c) => conv({ x: n(off, "x") + (c.x - ctx.dx - n(chOff, "x")) * sx + ctx.dx, y: n(off, "y") + (c.y - ctx.dy - n(chOff, "y")) * sy + ctx.dy, w: c.w * sx, h: c.h * sy });
+        sub = (c) => conv({ ...c, x: n(off, "x") + (c.x - ctx.dx - n(chOff, "x")) * sx + ctx.dx, y: n(off, "y") + (c.y - ctx.dy - n(chOff, "y")) * sy + ctx.dy, w: c.w * sx, h: c.h * sy });
       }
       out.push(...(await elementosDe(el, arquivo, r, layout, mestre, ctx, sub)));
     } else if (el.tagName === "p:sp" || el.tagName === "p:cxnSp") {
@@ -259,10 +266,10 @@ async function elementosDe(arvore: Element, arquivo: string, r: Map<string, { al
       const borda = filho(spPr, "a:ln");
       const corBorda = cor(filho(borda, "a:solidFill"), ctx);
       if (!ph && geom && TIPO_FORMA[geom] && (preench || corBorda)) {
-        out.push({ id: novoId(), tipo: "forma", forma: TIPO_FORMA[geom], x: caixa.x, y: caixa.y, w: caixa.w, h: caixa.h, preenchimento: preench, borda: corBorda, espessura: Math.max(1, Number(borda?.getAttribute("w") ?? 12700) / 9525), animacao: "nenhuma" });
+        out.push({ id: novoId(), tipo: "forma", forma: TIPO_FORMA[geom], ...caixa, preenchimento: preench, borda: corBorda, espessura: Math.max(1, Number(borda?.getAttribute("w") ?? 12700) / 9525), animacao: "nenhuma" });
       } else if (!ph && geom && !TIPO_FORMA[geom] && preench) ctx.avisos.add("algumas formas viraram retângulos");
       const t = textoDe(el, ph ? papelDe(tipo) : "livre", caixa, ctx);
-      if (t) out.push(t);
+      if (t) out.push(caixa.giro ? { ...t, giro: caixa.giro } : t);
     } else if (el.tagName === "p:pic") {
       const id = desce(el, "p:blipFill", "a:blip")?.getAttribute("r:embed") ?? "";
       const alvo = r.get(id)?.alvo;
@@ -273,7 +280,15 @@ async function elementosDe(arvore: Element, arquivo: string, r: Map<string, { al
       const b64 = await ctx.zip.file(alvo)?.async("base64");
       if (b64) out.push({ id: novoId(), tipo: "imagem", src: `data:${MIME[ext]};base64,${b64}`, ...conv(caixa), animacao: "nenhuma" });
     } else if (el.tagName === "p:graphicFrame") {
-      ctx.avisos.add("tabelas e gráficos de outros programas ficaram de fora");
+      const tbl = el.getElementsByTagName("a:tbl")[0];
+      const caixa = caixaDe(filho(el, "p:xfrm"), ctx);
+      if (!tbl || !caixa) { ctx.avisos.add("gráficos de outros programas ficaram de fora"); continue; }
+      const linhas = filhos(tbl, "a:tr").map((tr) => filhos(tr, "a:tc").map((tc) => filhos(filho(tc, "a:txBody"), "a:p").map((p) => [...p.getElementsByTagName("a:t")].map((x) => x.textContent ?? "").join("")).join("\n")));
+      if (!linhas.length || !linhas[0].length) continue;
+      const largura = Math.max(...linhas.map((l) => l.length));
+      const sz = Number(tbl.getElementsByTagName("a:rPr")[0]?.getAttribute("sz") ?? 1600) / 100;
+      const pr = filho(tbl, "a:tblPr");
+      out.push({ id: novoId(), tipo: "tabela", ...conv(caixa), celulas: linhas.map((l) => [...l, ...Array(largura - l.length).fill("")]), cabecalho: pr?.getAttribute("firstRow") === "1", tamanho: Math.round(sz * ctx.k) || 14, animacao: "nenhuma" });
     }
   }
   return out;

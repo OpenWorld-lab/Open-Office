@@ -10,8 +10,10 @@ export type Mudanca = Partial<{
   alinhar: string | null; quebrar: boolean; borda: boolean; formato: Formato; casas: number | null; mais_casas: number;
 }>;
 export type Info = { abas: string[]; estilos: Estilo[]; caminho: string | null; rascunho: string | null; avisos: string[] };
-export type Visivel = { l: number; c: number; texto: string; estilo: number; tipo: "num" | "erro" | "bool" | "texto" };
-export type Janela = { celulas: Visivel[]; larguras: [number, number][]; linhas: number; colunas: number };
+export type Visivel = { l: number; c: number; texto: string; estilo: number; tipo: "num" | "erro" | "bool" | "texto"; fundo?: string; cor?: string };
+export type Janela = { celulas: Visivel[]; larguras: [number, number][]; linhas: number; colunas: number; congelar: [number, number] };
+export type TipoRegra = "maior" | "menor" | "entre" | "igual" | "contem" | "duplicado";
+export type Regra = { area: [number, number, number, number]; tipo: TipoRegra; a: string; b: string; fundo: string | null; cor: string | null };
 export type Area = [number, number, number, number];
 export type Grafico = { id: number; tipo: "colunas" | "barras" | "linhas" | "pizza"; titulo: string; intervalo: string; x: number; y: number; largura: number; altura: number };
 export type GraficoTela = { grafico: Grafico; rotulos: string[]; series: [string, number[]][] };
@@ -28,7 +30,11 @@ export const excelApi = {
   salvar: (aba: number) => chamar<string | null>("excel_salvar", { aba }, null),
   salvarComo: (caminho: string, aba: number) => chamar<Info>("excel_salvar_como", { caminho, aba }, null as any),
   info: () => chamar<Info>("excel_info", {}, null as any),
-  janela: (aba: number, area: Area) => chamar<Janela>("excel_janela", { aba, area }, { celulas: [], larguras: [], linhas: 0, colunas: 0 }),
+  janela: (aba: number, area: Area) => chamar<Janela>("excel_janela", { aba, area }, { celulas: [], larguras: [], linhas: 0, colunas: 0, congelar: [0, 0] }),
+  classificar: (aba: number, area: Area, coluna: number, crescente: boolean) => chamar<[Area, boolean]>("excel_classificar", { aba, area, coluna, crescente }, [area, false]),
+  regras: (aba: number) => chamar<Regra[]>("excel_regras", { aba }, []),
+  definirRegras: (aba: number, regras: Regra[]) => chamar<void>("excel_regras_definir", { aba, regras }, undefined),
+  congelar: (aba: number, linhas: number, colunas: number) => chamar<void>("excel_congelar", { aba, linhas, colunas }, undefined),
   conteudo: (aba: number, l: number, c: number) => chamar<string>("excel_conteudo", { aba, l, c }, ""),
   definir: (aba: number, l: number, c: number, texto: string) => chamar<Estilo[]>("excel_definir", { aba, l, c, texto }, []),
   limpar: (aba: number, area: Area) => chamar<void>("excel_limpar", { aba, area }, undefined),

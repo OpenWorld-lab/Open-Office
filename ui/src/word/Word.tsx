@@ -10,7 +10,7 @@ import { dentroDoApp } from "../api";
 import Icone from "../kit/Icone";
 import { quandoFoi } from "../kit/tempo";
 import { deBase64, extensao, nomeDoArquivo, paraBase64, semExtensao, wordApi } from "./api";
-import { FONTES, contarPalavras, deDocx, paraDocx, paraMarkdown, paraPdf, perdeNoMarkdown, tarefasDoMarkdown, tituloDe, type No } from "./converter";
+import { FONTES, comentariosDe, contarPalavras, deDocx, paraDocx, paraMarkdown, paraPdf, perdeNoMarkdown, tarefasDoMarkdown, tituloDe, type No } from "./converter";
 import { criarEditor, lerImagem } from "./editor";
 import { A4, PASSO } from "./pagina";
 import "./word.css";
@@ -50,6 +50,7 @@ export default function Word(props: { caminho: string | null }) {
   const [aviso, setAviso] = createSignal("");
   const [faixa, setFaixa] = createSignal("");
   const [pedindoLink, setPedindoLink] = createSignal(false);
+  const [pedindo, setPedindo] = createSignal<{ titulo: string; rotulo: string; inicial: string; botao: string; aplicar: (t: string) => void } | null>(null);
   const [recentes, { refetch: recarregarRecentes }] = createResource(() => wordApi.recentes().catch(() => []));
   const [rascunhos, { refetch: recarregarRascunhos }] = createResource(() => wordApi.rascunhos().catch(() => []));
   let caixa!: HTMLDivElement;
@@ -265,6 +266,34 @@ export default function Word(props: { caminho: string | null }) {
     </button>
   );
   const ch = () => editor!.chain().focus();
+  const comentarios = () => { versao(); return editor ? comentariosDe(editor.getJSON() as No) : []; };
+  const posDoComentario = (id: string) => {
+    let de = -1, ate = -1;
+    editor!.state.doc.descendants((n, pos) => {
+      if (n.isText && n.marks.some((m) => m.type.name === "comentario" && m.attrs.id === id)) { if (de < 0) de = pos; ate = pos + n.nodeSize; }
+    });
+    return de < 0 ? null : { from: de, to: ate };
+  };
+  const tirarComentario = (id: string) => {
+    const tr = editor!.state.tr;
+    const tipo = editor!.schema.marks.comentario;
+    editor!.state.doc.descendants((n, pos) => {
+      const m = n.isText && n.marks.find((x) => x.type === tipo && x.attrs.id === id);
+      if (m) tr.removeMark(pos, pos + n.nodeSize, m);
+    });
+    editor!.view.dispatch(tr);
+  };
+  const comentar = () => {
+    if (editor!.state.selection.empty) { avisar("Selecione o trecho que vai receber o comentário."); return; }
+    setPedindo({ titulo: "Comentário", rotulo: "Comentário", inicial: "", botao: "Comentar", aplicar: (t) => { if (t) ch().setMark("comentario", { id: `c${Date.now().toString(36)}`, texto: t, quando: Date.now() }).run(); } });
+  };
+  const nota = () => {
+    const atual = ativo("notaRodape") ? editor!.getAttributes("notaRodape").texto ?? "" : null;
+    setPedindo({
+      titulo: "Nota de rodapé", rotulo: "Texto da nota", inicial: atual ?? "", botao: atual === null ? "Inserir nota" : "Mudar nota",
+      aplicar: (t) => { if (!t) return; atual === null ? ch().insertContent({ type: "notaRodape", attrs: { texto: t } }).run() : ch().updateAttributes("notaRodape", { texto: t }).run(); },
+    });
+  };
 
   return (
     <div class="word">
@@ -319,6 +348,10 @@ export default function Word(props: { caminho: string | null }) {
           <Botao titulo="Inserir imagem" icone="imagem" fazer={inserirImagem} />
           <Botao titulo="Inserir tabela" icone="tabela" fazer={() => ch().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} />
           <Botao titulo="Quebra de página (Ctrl+Enter)" icone="quebra" fazer={() => ch().insertContent({ type: "quebraPagina" }).run()} />
+          <span class="sep" />
+          <Botao titulo="Sumário (lista os títulos e se atualiza sozinho)" texto="☰" fazer={() => ch().insertContent({ type: "sumario" }).run()} />
+          <Botao titulo={ativo("notaRodape") ? "Mudar a nota de rodapé" : "Nota de rodapé"} texto="¹" ligado={ativo("notaRodape")} fazer={nota} />
+          <Botao titulo="Comentário no trecho selecionado" texto="💬" fazer={comentar} />
           <Botao titulo="Limpar formatação" icone="limpar" fazer={() => ch().unsetAllMarks().clearNodes().run()} />
           <Show when={ativo("table")}>
             <span class="sep" />
@@ -360,6 +393,19 @@ export default function Word(props: { caminho: string | null }) {
         </footer>
       </Show>
 
+      <Show when={aberto() && comentarios().length}>
+        <aside class="painel-comentarios" aria-label="Comentários">
+          <h2 class="micro-label">Comentários</h2>
+          <For each={comentarios()}>{(c) => (
+            <div class="comentario-card">
+              <button class="trecho" title="Ir para o trecho" onClick={() => { const p = posDoComentario(c.id); if (p) ch().setTextSelection(p).scrollIntoView().run(); }}>“{c.trecho.slice(0, 60)}{c.trecho.length > 60 ? "…" : ""}”</button>
+              <p>{c.texto}</p>
+              <footer><span>{c.quando ? quandoFoi(c.quando) : ""}</span><button class="botao fantasma" onClick={() => tirarComentario(c.id)}>Resolver</button></footer>
+            </div>
+          )}</For>
+        </aside>
+      </Show>
+      <Show when={pedindo()}>{(p) => <PedirTexto {...p()} fechar={() => setPedindo(null)} />}</Show>
       <Show when={pedindoLink()}>
         <PedirLink inicial={editor?.getAttributes("link").href ?? ""} fechar={() => setPedindoLink(false)}
           aplicar={(url) => { setPedindoLink(false); url ? ch().extendMarkRange("link").setLink({ href: /^[a-z]+:/i.test(url) ? url : `https://${url}` }).run() : ch().extendMarkRange("link").unsetLink().run(); }} />
@@ -403,6 +449,24 @@ function Inicio(props: {
         </ul>
       </Show>
     </div>
+  );
+}
+
+function PedirTexto(props: { titulo: string; rotulo: string; inicial: string; botao: string; aplicar: (t: string) => void; fechar: () => void }) {
+  let dlg: HTMLDialogElement | undefined;
+  const [texto, setTexto] = createSignal(props.inicial);
+  onMount(() => dlg?.showModal());
+  const ok = () => { dlg?.close(); props.fechar(); props.aplicar(texto().trim()); };
+  return (
+    <dialog ref={dlg} class="dlg-word card" onCancel={(e) => { e.preventDefault(); dlg?.close(); props.fechar(); }}>
+      <h2>{props.titulo}</h2>
+      <textarea class="campo" rows={3} aria-label={props.rotulo} value={texto()} onInput={(e) => setTexto(e.currentTarget.value)}
+        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ok(); } }} ref={(el) => setTimeout(() => el.focus())} />
+      <footer>
+        <button class="botao fantasma" onClick={() => { dlg?.close(); props.fechar(); }}>Cancelar</button>
+        <button class="botao primario" onClick={ok}>{props.botao}</button>
+      </footer>
+    </dialog>
   );
 }
 

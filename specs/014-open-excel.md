@@ -29,3 +29,10 @@ Planilhas em arquivos `.xlsx` e `.csv` no computador, com motor de fórmulas pr�
 - Colunas, barras, linhas e pizza, a partir da seleção (primeira coluna ou linha vira rótulos; a primeira linha com texto vira nomes das séries).
 - Ficam flutuando sobre a aba; dá para mover, mudar o tamanho, trocar o tipo, o título e apagar. Acompanham os dados.
 - Vão para o `.xlsx` como gráficos de verdade.
+
+## Classificar, realçar e congelar (v0.6)
+
+- **Classificar A→Z / Z→A** pela coluna da célula ativa. Com uma célula só selecionada, vale o bloco de dados em volta dela. A primeira linha fica parada quando parece cabeçalho (só textos, com número na linha de baixo). Vazios vão sempre para o fim; fórmulas acompanham a linha e se ajustam.
+- **Realçar células (formatação condicional):** regras por aba sobre uma área: maior que, menor que, entre, igual a, texto que contém, valores repetidos. Cada regra tem cor de fundo e de texto; a primeira que bate ganha. Vão para o `.xlsx` como formatação condicional de verdade.
+- **Congelar painéis:** primeira linha, primeira coluna ou acima e à esquerda da célula ativa. Vai para o `.xlsx` como painel congelado.
+- Regras e painéis congelados de arquivos de outros programas ainda não são lidos (só os do próprio Open Excel, pela cópia exata).

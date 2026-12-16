@@ -51,7 +51,7 @@ export default function Grade(props: {
   let rolagem!: HTMLDivElement;
   let campo: HTMLTextAreaElement | undefined;
   const [vista, setVista] = createSignal({ x: 0, y: 0, w: 1200, h: 800 });
-  const [janela, setJanela] = createSignal<Janela>({ celulas: [], larguras: [], linhas: 0, colunas: 0 });
+  const [janela, setJanela] = createSignal<Janela>({ celulas: [], larguras: [], linhas: 0, colunas: 0, congelar: [0, 0] });
   const [arrastando, setArrastando] = createSignal(false);
   const [redim, setRedim] = createSignal<{ c: number; x0: number; w0: number; w: number } | null>(null);
   const [menu, setMenu] = createSignal<{ x: number; y: number; coluna: boolean; i: number } | null>(null);
@@ -72,7 +72,15 @@ export default function Grade(props: {
     const v = visiveis();
     const n = ++pedido;
     const j = await excelApi.janela(props.aba, [v.l1, Math.max(0, v.c1 - 4), v.l2, v.c2 + 4]).catch(() => null);
-    if (j && n === pedido) setJanela(j);
+    if (!j) return;
+    // linhas e colunas congeladas ficam sempre à vista: busca também o que está nelas
+    const [fl, fc] = j.congelar;
+    const extras = await Promise.all([
+      fl ? excelApi.janela(props.aba, [0, 0, fl - 1, v.c2 + 4]).catch(() => null) : null,
+      fc ? excelApi.janela(props.aba, [v.l1, 0, v.l2, fc - 1]).catch(() => null) : null,
+    ]);
+    for (const x of extras) if (x) j.celulas.push(...x.celulas);
+    if (n === pedido) setJanela(j);
   };
   createEffect(on(() => [props.aba, props.versao, visiveis().l1, visiveis().l2, visiveis().c1, visiveis().c2], buscar));
 
@@ -85,11 +93,14 @@ export default function Grade(props: {
     onCleanup(() => ro.disconnect());
   });
 
-  // célula sob o mouse
+  const fixas = () => janela().congelar[0];
+  const fixasC = () => janela().congelar[1];
+  // célula sob o mouse (as congeladas não rolam)
   const celulaEm = (ev: MouseEvent): [number, number] => {
     const r = rolagem.getBoundingClientRect();
-    const x = ev.clientX - r.left - CABECALHO_LINHA + rolagem.scrollLeft;
-    const y = ev.clientY - r.top - CABECALHO_COLUNA + rolagem.scrollTop;
+    const vx = ev.clientX - r.left - CABECALHO_LINHA, vy = ev.clientY - r.top - CABECALHO_COLUNA;
+    const x = vx < cols().x(fixasC()) ? vx : vx + rolagem.scrollLeft;
+    const y = vy < fixas() * ALTURA ? vy : vy + rolagem.scrollTop;
     return [Math.min(MAX_LINHAS - 1, Math.max(0, Math.floor(y / ALTURA))), Math.max(0, cols().em(Math.max(0, x)))];
   };
 
@@ -257,6 +268,17 @@ export default function Grade(props: {
     } catch (e) { props.avisar(String(e)); }
   };
 
+  function Cel(p: { l: number; c: number; fixa?: boolean }) {
+    const v = () => mapa().get(`${p.l},${p.c}`);
+    return (
+      <div class="cel" data-ref={p.fixa ? undefined : nome(p.l, p.c)} classList={{ erro: v()?.tipo === "erro" }}
+        style={{ left: `${xDe(p.c)}px`, top: `${p.l * ALTURA}px`, width: `${largura(p.c)}px`, ...css(props.estilos[v()?.estilo ?? 0], v()?.tipo ?? "texto"), ...(v()?.fundo ? { background: v()!.fundo! } : {}), ...(v()?.cor ? { color: v()!.cor! } : {}) }}>
+        <span>{caber(v()?.texto ?? "", v()?.tipo ?? "texto", largura(p.c), !!props.estilos[v()?.estilo ?? 0]?.negrito)}</span>
+      </div>
+    );
+  }
+  const ate = (n: number) => Array.from({ length: n }, (_, i) => i);
+
   return (
     <div class="grade-excel" ref={rolagem} tabIndex={0} onScroll={rolar} onKeyDown={aoTeclar} onMouseDown={(e) => { if (menu()) setMenu(null); e.target === rolagem && rolagem.focus(); }}
       style={{ "--cab-l": `${CABECALHO_LINHA}px`, "--cab-c": `${CABECALHO_COLUNA}px` }}>
@@ -286,6 +308,8 @@ export default function Grade(props: {
             )}
           </For>
         </div>
+        <For each={ate(fixas())}>{(l) => <div class="cab-lin fixo" classList={{ sel: linhaSel(l) }} style={{ left: `${vista().x}px`, top: `${vista().y + l * ALTURA + CABECALHO_COLUNA}px` }}>{l + 1}</div>}</For>
+        <For each={ate(fixasC())}>{(c) => <div class="cab-col fixo" classList={{ sel: colSel(c) }} style={{ top: `${vista().y}px`, left: `${vista().x + xDe(c) + CABECALHO_LINHA}px`, width: `${largura(c)}px` }}>{letras(c)}</div>}</For>
         <div class="canto" style={{ left: `${vista().x}px`, top: `${vista().y}px` }} onMouseDown={(e) => { e.stopPropagation(); props.setSel({ a: [0, 0], b: [MAX_LINHAS - 1, MAX_COLUNAS - 1] }); }} />
         {/* células */}
         <div class="celulas" style={{ left: `${CABECALHO_LINHA}px`, top: `${CABECALHO_COLUNA}px` }} onMouseDown={aoApertar}
@@ -294,13 +318,7 @@ export default function Grade(props: {
             {(l) => (
               <For each={colunasVis()}>
                 {(c) => {
-                  const v = () => mapa().get(`${l},${c}`);
-                  return (
-                    <div class="cel" data-ref={nome(l, c)} classList={{ erro: v()?.tipo === "erro" }}
-                      style={{ left: `${xDe(c)}px`, top: `${l * ALTURA}px`, width: `${largura(c)}px`, ...css(props.estilos[v()?.estilo ?? 0], v()?.tipo ?? "texto") }}>
-                      <span>{caber(v()?.texto ?? "", v()?.tipo ?? "texto", largura(c), !!props.estilos[v()?.estilo ?? 0]?.negrito)}</span>
-                    </div>
-                  );
+                  return <Cel l={l} c={c} />;
                 }}
               </For>
             )}
@@ -324,6 +342,21 @@ export default function Grade(props: {
               }} />
           </Show>
           <Graficos aba={props.aba} versao={props.versao} mudou={props.mudou} avisar={props.avisar} />
+          <Show when={fixas() > 0}>
+            <div class="congeladas linhas-fixas" style={{ top: `${vista().y}px`, height: `${fixas() * ALTURA}px`, width: `${cols().x(totalColunas())}px` }}>
+              <For each={ate(fixas())}>{(l) => <For each={colunasVis()}>{(c) => <Cel l={l} c={c} fixa />}</For>}</For>
+            </div>
+          </Show>
+          <Show when={fixasC() > 0}>
+            <div class="congeladas colunas-fixas" style={{ left: `${vista().x}px`, width: `${cols().x(fixasC())}px`, height: `${totalLinhas() * ALTURA}px` }}>
+              <For each={linhas()}>{(l) => <For each={ate(fixasC())}>{(c) => <Cel l={l} c={c} fixa />}</For>}</For>
+            </div>
+          </Show>
+          <Show when={fixas() > 0 && fixasC() > 0}>
+            <div class="congeladas canto-fixo" style={{ left: `${vista().x}px`, top: `${vista().y}px`, width: `${cols().x(fixasC())}px`, height: `${fixas() * ALTURA}px` }}>
+              <For each={ate(fixas())}>{(l) => <For each={ate(fixasC())}>{(c) => <Cel l={l} c={c} fixa />}</For>}</For>
+            </div>
+          </Show>
         </div>
       </div>
       <Show when={menu()}>

@@ -20,11 +20,29 @@ export type EstiloTexto = {
   marcadores: boolean;
 };
 
-type Base = { id: string; x: number; y: number; w: number; h: number; animacao: Animacao };
+type Base = { id: string; x: number; y: number; w: number; h: number; animacao: Animacao; /** graus, no sentido do relógio */ giro?: number };
 export type Texto = Base & { tipo: "texto"; papel: Papel; texto: string; estilo: EstiloTexto; fundo: string | null };
 export type Imagem = Base & { tipo: "imagem"; src: string };
 export type Forma = Base & { tipo: "forma"; forma: TipoForma; preenchimento: string | null; borda: string | null; espessura: number };
-export type Elemento = Texto | Imagem | Forma;
+export type Tabela = Base & { tipo: "tabela"; celulas: string[][]; cabecalho: boolean; tamanho: number };
+export type Elemento = Texto | Imagem | Forma | Tabela;
+
+export function novaTabela(linhas: number, colunas: number, x: number, y: number, w: number): Tabela {
+  return { id: novoId(), tipo: "tabela", x, y, w, h: linhas * 40, celulas: Array.from({ length: linhas }, () => Array(colunas).fill("")), cabecalho: true, tamanho: 16, animacao: "nenhuma" };
+}
+
+/** Linha ou coluna nova (qtd 1) ou apagada (qtd -1) na posição `em`. */
+export function mudarTabela(t: Tabela, coluna: boolean, em: number, qtd: 1 | -1): Tabela {
+  const cel = t.celulas.map((l) => [...l]);
+  if (coluna) {
+    if (qtd < 0 && cel[0].length <= 1) return t;
+    for (const l of cel) qtd > 0 ? l.splice(em, 0, "") : l.splice(em, 1);
+    return { ...t, celulas: cel };
+  }
+  if (qtd < 0 && cel.length <= 1) return t;
+  qtd > 0 ? cel.splice(em, 0, Array(cel[0].length).fill("")) : cel.splice(em, 1);
+  return { ...t, celulas: cel, h: Math.max(20, t.h + (qtd * t.h) / t.celulas.length) };
+}
 
 export type Layout = "titulo" | "conteudo" | "duas" | "so-titulo" | "imagem" | "branco";
 export type Slide = { id: string; layout: Layout; fundo: string | null; elementos: Elemento[]; notas: string; transicao: Transicao };

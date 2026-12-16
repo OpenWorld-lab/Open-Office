@@ -204,6 +204,27 @@ try {
   await word.evaluate((c) => window.__word.pdf(c), pdf).catch((e) => console.log("pdf:", e.message));
   const bytesPdf = existsSync(pdf) ? readFileSync(pdf) : Buffer.alloc(0);
   ok("exporta PDF de verdade com as fontes", bytesPdf.subarray(0, 4).toString() === "%PDF" && bytesPdf.length > 5000 && bytesPdf.includes("Roboto"));
+  // sumário, nota de rodapé e comentário
+  await word.click(".texto-doc p >> nth=-1");
+  await word.keyboard.press("End");
+  await word.keyboard.type(" Com nota");
+  await word.click("button[aria-label='Nota de rodapé']");
+  await word.waitForSelector("dialog.dlg-word[open] textarea");
+  await word.keyboard.type("Fonte: pesquisa interna.");
+  await word.keyboard.press("Enter");
+  await esperar(200);
+  await word.keyboard.press("Shift+Home");
+  await word.click("button[aria-label='Comentário no trecho selecionado']");
+  await word.waitForSelector("dialog.dlg-word[open] textarea");
+  await word.keyboard.type("Revisar este trecho");
+  await word.keyboard.press("Enter");
+  await word.click(".texto-doc h1");
+  await word.keyboard.press("Home");
+  await word.click("button[aria-label^='Sumário']");
+  await esperar(400);
+  ok("Word põe sumário com os títulos", (await word.locator(".texto-doc .sumario-item").count()) >= 1);
+  ok("nota de rodapé numerada", (await word.locator(".texto-doc .nota-rodape").count()) === 1);
+  ok("comentário aparece no painel", (await word.locator(".painel-comentarios .comentario-card").innerText().catch(() => "")).includes("Revisar este trecho"));
   await launcher.evaluate(() => window.dispatchEvent(new Event("focus")));
   await esperar(800);
   ok("recentes do launcher mostram o documento", (await launcher.locator(".recentes").innerText().catch(() => "")).includes("anotações"));
@@ -248,6 +269,29 @@ try {
   await launcher.evaluate((c) => window.__TAURI_INTERNALS__.invoke("abrir_app", { id: "open-excel", itemId: null, tipo: null, caminho: c }), xlsx);
   await esperar(1500);
   ok("reabre o .xlsx igual", (await cel("D2")) === "30,5" && (await excel.locator(".grafico").count()) === 1);
+  // classificar, realçar e congelar
+  await excel.keyboard.press("Escape");
+  await irPara("B2");
+  await excel.click("button[aria-label^='Classificar de A a Z']");
+  await esperar(400);
+  ok("classifica e mantém o cabeçalho", (await cel("A1")) === "Nome" && (await cel("A2")) === "Bia" && (await cel("A3")) === "Ana" && (await cel("D3")) === "30,5");
+  await irPara("B2");
+  await excel.keyboard.press("Shift+ArrowDown");
+  await excel.keyboard.press("Shift+ArrowRight");
+  await excel.click("button[aria-label^='Realçar células']");
+  await excel.fill(".painel-regras input[aria-label='Valor']", "9");
+  await excel.click(".painel-regras button:has-text('Adicionar regra')");
+  await esperar(400);
+  const fundo = (r) => excel.locator(`.cel[data-ref='${r}']`).evaluate((e) => getComputedStyle(e).backgroundColor).catch(() => "");
+  ok("realça os valores maiores que 9", (await fundo("B3")) === "rgb(255, 199, 206)" && (await fundo("B2")) !== "rgb(255, 199, 206)");
+  await excel.click(".painel-regras button[aria-label='Fechar']");
+  await excel.selectOption("select[aria-label='Congelar painéis']", "linha");
+  await esperar(400);
+  ok("congela a primeira linha", (await excel.locator(".linhas-fixas .cel").first().innerText().catch(() => "")) === "Nome");
+  const xlsx2 = join(home, "vendas2.xlsx");
+  await excel.evaluate((c) => window.__TAURI_INTERNALS__.invoke("excel_salvar_como", { caminho: c, aba: 0 }), xlsx2);
+  const folha2 = await (await JSZip.loadAsync(readFileSync(xlsx2))).file("xl/worksheets/sheet1.xml").async("string");
+  ok("o .xlsx leva a regra e o painel congelado", folha2.includes("<conditionalFormatting") && folha2.includes('state="frozen"'));
 
   // 7. Open Slides: abrir .pptx de outro programa, editar, salvar sozinho, rascunho, PDF e apresentar
   const pptFora = join(home, "Reunião.pptx");
@@ -310,6 +354,23 @@ try {
   await slides.keyboard.press("Escape");
   await esperar(500);
   ok("Esc sai da apresentação", (await slides.locator(".apresentando").count()) === 0);
+  // tabela e caixa girada
+  await slides.click(".palco-edicao .el-forma");
+  await slides.fill("input[aria-label='Girar em graus']", "30");
+  await slides.press("input[aria-label='Girar em graus']", "Enter");
+  await slides.locator("input[aria-label='Girar em graus']").dispatchEvent("change");
+  await slides.selectOption("select[aria-label='Inserir tabela']", "3x3");
+  await slides.waitForSelector(".palco-edicao .el-tabela");
+  await slides.dblclick(".palco-edicao .el-tabela td >> nth=0");
+  await slides.waitForSelector(".palco-edicao .celula-tabela");
+  await slides.locator(".palco-edicao .celula-tabela").first().fill("Mês");
+  await slides.keyboard.press("Escape");
+  await esperar(300);
+  ok("Slides põe tabela e gira a forma", (await slides.locator(".palco-edicao .el-tabela td").first().innerText()) === "Mês" && /rotate\(30deg\)/.test(await slides.locator(".palco-edicao .el-forma").getAttribute("style")));
+  const pptTab = join(home, "tabela.pptx");
+  await slides.evaluate((c) => window.__slides.salvarComo(c), pptTab);
+  const xt = await (await JSZip.loadAsync(readFileSync(pptTab))).file("ppt/slides/slide2.xml").async("string");
+  ok("o .pptx leva a tabela e o giro", xt.includes("<a:tbl>") && xt.includes("Mês") && xt.includes('rot="1800000"'));
 } catch (e) {
   ok(`sem erro inesperado (${e.message})`, false);
 } finally {

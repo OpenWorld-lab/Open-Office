@@ -2,7 +2,10 @@
 use super::endereco::{MAX_COLUNAS, MAX_LINHAS};
 use super::funcoes::Valor;
 use super::pasta::*;
-use rust_xlsxwriter::{Chart, ChartType, Color, Format, FormatAlign, FormatBorder, FormatUnderline, Workbook};
+use rust_xlsxwriter::{
+    Chart, ChartType, Color, ConditionalFormatCell, ConditionalFormatCellRule, ConditionalFormatDuplicate, ConditionalFormatText, ConditionalFormatTextRule, Format, FormatAlign, FormatBorder,
+    FormatUnderline, Workbook,
+};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::io::{Cursor, Read, Write};
@@ -131,6 +134,36 @@ pub fn para_xlsx(p: &Pasta) -> Result<Vec<u8>, String> {
         }
         for (c, w) in &aba.larguras {
             ws.set_column_width_pixels(*c as u16, *w as u32).map_err(e)?;
+        }
+        if aba.congelar != (0, 0) {
+            ws.set_freeze_panes(aba.congelar.0, aba.congelar.1 as u16).map_err(e)?;
+        }
+        for r in &aba.regras {
+            let mut f = Format::new();
+            if let Some(c) = r.fundo.as_deref().and_then(cor) { f = f.set_background_color(c); }
+            if let Some(c) = r.cor.as_deref().and_then(cor) { f = f.set_font_color(c); }
+            let (l1, c1, l2, c2) = r.area;
+            let (c1, c2) = (c1 as u16, c2 as u16);
+            let num = |s: &str| { let s = s.trim(); if s.contains(',') { s.replace('.', "").replace(',', ".") } else { s.to_string() }.parse::<f64>().ok() };
+            match r.tipo.as_str() {
+                "maior" | "menor" | "igual" | "entre" => {
+                    let regra = match (r.tipo.as_str(), num(&r.a), num(&r.b)) {
+                        ("maior", Some(a), _) => ConditionalFormatCellRule::GreaterThan(a),
+                        ("menor", Some(a), _) => ConditionalFormatCellRule::LessThan(a),
+                        ("igual", Some(a), _) => ConditionalFormatCellRule::EqualTo(a),
+                        ("entre", Some(a), Some(b)) => ConditionalFormatCellRule::Between(a.min(b), a.max(b)),
+                        _ => continue,
+                    };
+                    ws.add_conditional_format(l1, c1, l2, c2, &ConditionalFormatCell::new().set_rule(regra).set_format(f)).map_err(e)?;
+                }
+                "contem" if !r.a.is_empty() => {
+                    ws.add_conditional_format(l1, c1, l2, c2, &ConditionalFormatText::new().set_rule(ConditionalFormatTextRule::Contains(r.a.clone())).set_format(f)).map_err(e)?;
+                }
+                "duplicado" => {
+                    ws.add_conditional_format(l1, c1, l2, c2, &ConditionalFormatDuplicate::new().set_format(f)).map_err(e)?;
+                }
+                _ => {}
+            }
         }
         for g in &aba.graficos {
             let Some(fx) = p.faixas(a, g) else { continue };

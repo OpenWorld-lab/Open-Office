@@ -1,5 +1,6 @@
 // O editor do Open Word: TipTap + folha A4 com quebra de página (specs/013).
-import { Editor, Extension, Node } from "@tiptap/core";
+import { Editor, Extension, Mark, Node } from "@tiptap/core";
+import { titulosDe, type No } from "./converter";
 import StarterKit from "@tiptap/starter-kit";
 import { Color, FontFamily, FontSize, TextStyle } from "@tiptap/extension-text-style";
 import Highlight from "@tiptap/extension-highlight";
@@ -24,6 +25,68 @@ export const QuebraPagina = Node.create({
   addKeyboardShortcuts() {
     return { "Mod-Enter": () => this.editor.chain().insertContent({ type: "quebraPagina" }).focus().run() };
   },
+});
+
+/** Sumário: lista os títulos do documento e se atualiza sozinho. */
+export const Sumario = Node.create({
+  name: "sumario",
+  group: "block",
+  atom: true,
+  selectable: true,
+  parseHTML: () => [{ tag: "div[data-sumario]" }],
+  renderHTML: () => ["div", { "data-sumario": "", class: "sumario" }],
+  addNodeView() {
+    return ({ editor }) => {
+      const dom = document.createElement("div");
+      dom.className = "sumario";
+      dom.contentEditable = "false";
+      const desenhar = () => {
+        const titulos = titulosDe(editor.getJSON() as No);
+        dom.replaceChildren();
+        const h = document.createElement("div");
+        h.className = "sumario-titulo";
+        h.textContent = "Sumário";
+        dom.append(h);
+        if (!titulos.length) {
+          const v = document.createElement("div");
+          v.className = "sumario-vazio";
+          v.textContent = "Use Título 1, 2 ou 3 no texto e eles aparecem aqui.";
+          dom.append(v);
+        }
+        for (const t of titulos) {
+          const d = document.createElement("div");
+          d.className = `sumario-item nivel-${t.nivel}`;
+          d.textContent = t.texto;
+          dom.append(d);
+        }
+      };
+      desenhar();
+      editor.on("update", desenhar);
+      return { dom, destroy: () => editor.off("update", desenhar), ignoreMutation: () => true };
+    };
+  },
+});
+
+/** Nota de rodapé: um número no texto; o texto da nota vai para o pé da página no .docx e no PDF. */
+export const NotaRodape = Node.create({
+  name: "notaRodape",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes: () => ({ texto: { default: "" } }),
+  parseHTML: () => [{ tag: "sup[data-nota]", getAttrs: (el) => ({ texto: (el as HTMLElement).getAttribute("data-nota") ?? "" }) }],
+  renderHTML: ({ HTMLAttributes }) => ["sup", { "data-nota": HTMLAttributes.texto, class: "nota-rodape", title: HTMLAttributes.texto }],
+});
+
+/** Comentário preso a um trecho do texto. */
+export const Comentario = Mark.create({
+  name: "comentario",
+  inclusive: false,
+  excludes: "",
+  addAttributes: () => ({ id: { default: "" }, texto: { default: "" }, quando: { default: 0 } }),
+  parseHTML: () => [{ tag: "span[data-comentario]", getAttrs: (el) => ({ id: (el as HTMLElement).dataset.id ?? "", texto: (el as HTMLElement).dataset.comentario ?? "", quando: Number((el as HTMLElement).dataset.quando) || 0 }) }],
+  renderHTML: ({ HTMLAttributes }) => ["span", { class: "comentario", "data-id": HTMLAttributes.id, "data-comentario": HTMLAttributes.texto, "data-quando": HTMLAttributes.quando, title: HTMLAttributes.texto }],
 });
 
 const chave = new PluginKey<{ espacos: number[] }>("paginacao");
@@ -153,6 +216,7 @@ export function criarEditor(el: HTMLElement, opcoes: { aoMudar: () => void; aoPa
       TaskList, TaskItem.configure({ nested: true }),
       Placeholder.configure({ placeholder: "Comece a escrever…" }),
       QuebraPagina,
+      Sumario, NotaRodape, Comentario,
       ImagensColadas,
       Paginacao.configure({ aoPaginar: opcoes.aoPaginar }),
     ],

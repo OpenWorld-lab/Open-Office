@@ -107,6 +107,48 @@ mod mapa_celulas {
     }
 }
 
+/// Formatação condicional: pinta as células da área que cumprem a regra.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Regra {
+    pub area: (u32, u32, u32, u32),
+    /// "maior", "menor", "entre", "igual", "contem" ou "duplicado"
+    pub tipo: String,
+    #[serde(default)]
+    pub a: String,
+    #[serde(default)]
+    pub b: String,
+    #[serde(default)]
+    pub fundo: Option<String>,
+    #[serde(default)]
+    pub cor: Option<String>,
+}
+
+fn numero_de(s: &str) -> Option<f64> {
+    let s = s.trim();
+    if s.contains(',') { s.replace('.', "").replace(',', ".").parse().ok() } else { s.parse().ok() }
+}
+
+impl Regra {
+    fn vale(&self, v: &Valor, texto: &str, repetidos: Option<&HashMap<String, usize>>) -> bool {
+        let n = if let Valor::Num(n) = v { Some(*n) } else { None };
+        match self.tipo.as_str() {
+            "maior" => matches!((n, numero_de(&self.a)), (Some(x), Some(a)) if x > a),
+            "menor" => matches!((n, numero_de(&self.a)), (Some(x), Some(a)) if x < a),
+            "entre" => match (n, numero_de(&self.a), numero_de(&self.b)) {
+                (Some(x), Some(a), Some(b)) => x >= a.min(b) && x <= a.max(b),
+                _ => false,
+            },
+            "igual" => match (n, numero_de(&self.a)) {
+                (Some(x), Some(a)) => x == a,
+                _ => !texto.is_empty() && texto.to_lowercase() == self.a.trim().to_lowercase(),
+            },
+            "contem" => !self.a.is_empty() && texto.to_lowercase().contains(&self.a.to_lowercase()),
+            "duplicado" => !texto.is_empty() && repetidos.and_then(|m| m.get(&texto.to_lowercase())).is_some_and(|q| *q > 1),
+            _ => false,
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Aba {
     pub nome: String,
@@ -116,11 +158,16 @@ pub struct Aba {
     pub larguras: BTreeMap<u32, f64>,
     #[serde(default)]
     pub graficos: Vec<Grafico>,
+    #[serde(default)]
+    pub regras: Vec<Regra>,
+    /// Linhas e colunas congeladas (0 = nenhuma).
+    #[serde(default)]
+    pub congelar: (u32, u32),
 }
 
 impl Aba {
     pub fn nova(nome: &str) -> Aba {
-        Aba { nome: nome.into(), celulas: BTreeMap::new(), larguras: BTreeMap::new(), graficos: vec![] }
+        Aba { nome: nome.into(), celulas: BTreeMap::new(), larguras: BTreeMap::new(), graficos: vec![], regras: vec![], congelar: (0, 0) }
     }
     /// Última linha e coluna com algo (para colunas inteiras e para o tamanho da grade).
     pub fn extensao(&self) -> (u32, u32) {
@@ -162,6 +209,11 @@ pub struct Visivel {
     pub estilo: u32,
     /// "num" (alinha à direita), "erro", "bool" ou "texto"
     pub tipo: &'static str,
+    /// Cores da formatação condicional, por cima do estilo.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fundo: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cor: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -170,6 +222,7 @@ pub struct Janela {
     pub larguras: Vec<(u32, f64)>,
     pub linhas: u32,
     pub colunas: u32,
+    pub congelar: (u32, u32),
 }
 
 // ---------- números na tela ----------
@@ -656,16 +709,40 @@ impl Pasta {
     /// Valores na tela para a área visível.
     pub fn janela(&self, a: usize, area: (u32, u32, u32, u32)) -> Result<Janela, String> {
         let aba = self.aba(a)?;
+        // valores repetidos de cada regra "duplicado" (contados na área inteira da regra)
+        let repetidos: Vec<Option<HashMap<String, usize>>> = aba
+            .regras
+            .iter()
+            .map(|r| {
+                (r.tipo == "duplicado").then(|| {
+                    let mut m = HashMap::new();
+                    for (l, c) in self.chaves_em(a, r.area) {
+                        let t = mostrar(&self.valor(a, l, c), self.estilo(aba.celulas[&(l, c)].estilo)).to_lowercase();
+                        if !t.is_empty() {
+                            *m.entry(t).or_insert(0) += 1;
+                        }
+                    }
+                    m
+                })
+            })
+            .collect();
         let celulas = self
             .chaves_em(a, area)
             .into_iter()
             .map(|(l, c)| {
                 let cel = &aba.celulas[&(l, c)];
                 let v = self.valor(a, l, c);
+                let texto = mostrar(&v, self.estilo(cel.estilo));
+                let regra = aba.regras.iter().enumerate().find(|(i, r)| {
+                    let (l1, c1, l2, c2) = r.area;
+                    l >= l1 && l <= l2 && c >= c1 && c <= c2 && r.vale(&v, &texto, repetidos[*i].as_ref())
+                });
                 Visivel {
                     l,
                     c,
-                    texto: mostrar(&v, self.estilo(cel.estilo)),
+                    fundo: regra.and_then(|(_, r)| r.fundo.clone()),
+                    cor: regra.and_then(|(_, r)| r.cor.clone()),
+                    texto,
                     estilo: cel.estilo,
                     tipo: match v {
                         Valor::Num(_) => "num",
@@ -677,7 +754,88 @@ impl Pasta {
             })
             .collect();
         let (ul, uc) = aba.extensao();
-        Ok(Janela { celulas, larguras: aba.larguras.iter().map(|(c, w)| (*c, *w)).collect(), linhas: ul, colunas: uc })
+        Ok(Janela { celulas, larguras: aba.larguras.iter().map(|(c, w)| (*c, *w)).collect(), linhas: ul, colunas: uc, congelar: aba.congelar })
+    }
+
+    /// Bloco de dados em volta da célula (até achar linha e coluna vazias), como a seleção automática de toda planilha.
+    pub fn regiao(&self, a: usize, l: u32, c: u32) -> Result<(u32, u32, u32, u32), String> {
+        let aba = self.aba(a)?;
+        let tem = |l: u32, c: u32| aba.celulas.get(&(l, c)).is_some_and(|x| !matches!(&x.entrada, Entrada::Texto(s) if s.is_empty()));
+        let (mut l1, mut c1, mut l2, mut c2) = (l, c, l, c);
+        loop {
+            let mut mudou = false;
+            if l1 > 0 && (c1..=c2).any(|c| tem(l1 - 1, c)) { l1 -= 1; mudou = true; }
+            if l2 + 1 < MAX_LINHAS && (c1..=c2).any(|c| tem(l2 + 1, c)) { l2 += 1; mudou = true; }
+            if c1 > 0 && (l1..=l2).any(|l| tem(l, c1 - 1)) { c1 -= 1; mudou = true; }
+            if c2 + 1 < MAX_COLUNAS && (l1..=l2).any(|l| tem(l, c2 + 1)) { c2 += 1; mudou = true; }
+            if !mudou { break; }
+        }
+        Ok((l1, c1, l2, c2))
+    }
+
+    /// Classifica as linhas da área pela coluna `col`. A primeira linha fica parada quando parece cabeçalho
+    /// (só textos, e a linha de baixo tem número). Vazios vão sempre para o fim. Devolve se havia cabeçalho.
+    pub fn classificar(&mut self, a: usize, (l1, c1, l2, c2): (u32, u32, u32, u32), col: u32, crescente: bool) -> Result<bool, String> {
+        let aba = self.aba(a)?;
+        let texto_em = |l: u32, c: u32| matches!(aba.celulas.get(&(l, c)).map(|x| &x.entrada), Some(Entrada::Texto(s)) if !s.is_empty());
+        let cabecalho = l2 > l1
+            && (c1..=c2).all(|c| texto_em(l1, c) || !aba.celulas.contains_key(&(l1, c)))
+            && (c1..=c2).any(|c| texto_em(l1, c))
+            && (c1..=c2).any(|c| aba.celulas.contains_key(&(l1 + 1, c)) && !texto_em(l1 + 1, c));
+        let ini = if cabecalho { l1 + 1 } else { l1 };
+        if ini >= l2 {
+            return Ok(cabecalho);
+        }
+        let mut ordem: Vec<u32> = (ini..=l2).collect();
+        let chave = |l: u32| self.valor(a, l, col);
+        ordem.sort_by(|x, y| {
+            let (vx, vy) = (chave(*x), chave(*y));
+            let classe = |v: &Valor| match v { Valor::Num(_) => 0, Valor::Texto(_) => 1, Valor::Bool(_) => 2, Valor::Erro(_) => 3, Valor::Vazio => 4 };
+            let (kx, ky) = (classe(&vx), classe(&vy));
+            if kx == 4 || ky == 4 {
+                return kx.cmp(&ky); // vazios no fim, nos dois sentidos
+            }
+            let o = match (&vx, &vy) {
+                (Valor::Num(p), Valor::Num(q)) => p.partial_cmp(q).unwrap_or(std::cmp::Ordering::Equal),
+                (Valor::Texto(p), Valor::Texto(q)) => p.to_lowercase().cmp(&q.to_lowercase()),
+                (Valor::Bool(p), Valor::Bool(q)) => p.cmp(q),
+                _ => kx.cmp(&ky),
+            };
+            if crescente { o } else { o.reverse() }
+        });
+        self.guardar();
+        let antigas: Vec<((u32, u32), Celula)> = self.chaves_em(a, (ini, c1, l2, c2)).into_iter().map(|k| (k, self.dados.abas[a].celulas.remove(&k).unwrap())).collect();
+        let por_pos: HashMap<(u32, u32), Celula> = antigas.into_iter().collect();
+        for (i, origem) in ordem.iter().enumerate() {
+            let destino = ini + i as u32;
+            for c in c1..=c2 {
+                let Some(cel) = por_pos.get(&(*origem, c)) else { continue };
+                let entrada = match &cel.entrada {
+                    Entrada::Formula(f) if destino != *origem => match formula::ler(f, Lingua::Xlsx) {
+                        Ok(e) => Entrada::Formula(formula::escrever(&formula::deslocar(&e, destino as i64 - *origem as i64, 0), Lingua::Xlsx)),
+                        Err(_) => cel.entrada.clone(),
+                    },
+                    outra => outra.clone(),
+                };
+                self.dados.abas[a].celulas.insert((destino, c), Celula { entrada, estilo: cel.estilo });
+            }
+        }
+        self.recalcular();
+        Ok(cabecalho)
+    }
+
+    pub fn definir_regras(&mut self, a: usize, regras: Vec<Regra>) -> Result<(), String> {
+        self.aba(a)?;
+        self.guardar();
+        self.dados.abas[a].regras = regras;
+        Ok(())
+    }
+
+    pub fn congelar(&mut self, a: usize, linhas: u32, colunas: u32) -> Result<(), String> {
+        self.aba(a)?;
+        self.guardar();
+        self.dados.abas[a].congelar = (linhas.min(200), colunas.min(50));
+        Ok(())
     }
 
     /// Copia o intervalo: guarda fórmulas e formatação e devolve o texto (TSV) para a área de transferência.
@@ -1068,6 +1226,38 @@ mod tests {
         assert_eq!(ser, vec![("Vendas".to_string(), vec![10.0, 15.0]), ("Custos".to_string(), vec![4.0, 6.0])]);
         p.mudar_linhas_colunas(0, Eixo::Linha, 0, 1).unwrap();
         assert_eq!(p.dados.abas[0].graficos[0].intervalo, "A2:C4", "o gráfico acompanha a linha inserida");
+    }
+
+    #[test]
+    fn classificar_mantem_cabecalho_e_linhas_inteiras() {
+        let mut p = com(&[("A1", "Nome"), ("B1", "Idade"), ("A2", "Bia"), ("B2", "30"), ("A3", "Ana"), ("B3", "25"), ("A4", "Caio"), ("B4", "41"), ("C4", "=B4*2")]);
+        let area = p.regiao(0, 1, 0).unwrap();
+        assert_eq!(area, (0, 0, 3, 2));
+        assert!(p.classificar(0, area, 1, true).unwrap());
+        assert_eq!(tela(&p, "A1"), "Nome");
+        assert_eq!((tela(&p, "A2"), tela(&p, "A3"), tela(&p, "A4")), ("Ana".into(), "Bia".into(), "Caio".into()));
+        assert_eq!(tela(&p, "C4"), "82");
+        p.classificar(0, area, 0, false).unwrap();
+        assert_eq!(tela(&p, "A2"), "Caio");
+        assert_eq!(tela(&p, "C2"), "82");
+    }
+
+    #[test]
+    fn formatacao_condicional_e_congelar() {
+        let mut p = com(&[("A1", "5"), ("A2", "50"), ("A3", "abc"), ("A4", "abc")]);
+        p.definir_regras(0, vec![
+            Regra { area: (0, 0, 9, 0), tipo: "maior".into(), a: "10".into(), b: String::new(), fundo: Some("#ffc7ce".into()), cor: None },
+            Regra { area: (0, 0, 9, 0), tipo: "duplicado".into(), a: String::new(), b: String::new(), fundo: Some("#ffeb9c".into()), cor: None },
+        ]).unwrap();
+        p.congelar(0, 1, 0).unwrap();
+        let j = p.janela(0, (0, 0, 5, 1)).unwrap();
+        let fundo = |l: u32| j.celulas.iter().find(|v| v.l == l).and_then(|v| v.fundo.clone());
+        assert_eq!(fundo(0), None);
+        assert_eq!(fundo(1).as_deref(), Some("#ffc7ce"));
+        assert_eq!(fundo(2).as_deref(), Some("#ffeb9c"));
+        assert_eq!(j.congelar, (1, 0));
+        assert!(p.desfazer());
+        assert_eq!(p.janela(0, (0, 0, 5, 1)).unwrap().congelar, (0, 0));
     }
 
     #[test]
