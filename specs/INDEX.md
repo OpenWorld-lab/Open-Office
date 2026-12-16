@@ -16,5 +16,6 @@
 | [012-open-calendar.md](012-open-calendar.md) | Agenda: eventos, repetição, lembretes, tarefas, .ics e assinaturas |
 | [013-open-word.md](013-open-word.md) | Editor de textos: .docx, .md, página A4 e PDF |
 | [014-open-excel.md](014-open-excel.md) | Planilhas: fórmulas em português, formatação, gráficos, .xlsx e .csv |
+| [015-open-slides.md](015-open-slides.md) | Apresentações: layouts, temas, transições, animações, .pptx e PDF |
 | [PLAN.md](PLAN.md) | Fases de implementação |
 | [../database/sqlite/](../database/sqlite/) | Migrations do banco (001 a 005) |

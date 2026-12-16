@@ -22,6 +22,7 @@ As especificações em `./specs/` mandam em tudo. Código e documentação saem 
 @specs/012-open-calendar.md
 @specs/013-open-word.md
 @specs/014-open-excel.md
+@specs/015-open-slides.md
 
 ## Regras
 

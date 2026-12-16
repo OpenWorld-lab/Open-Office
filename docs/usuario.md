@@ -109,3 +109,33 @@ Para os lembretes chegarem com as janelas fechadas, deixe ligada a opção "Cont
 - **Gráficos:** selecione os dados com os títulos e escolha **Gráfico…** (colunas, barras, linhas ou pizza). Arraste pela barra de cima para mover e pelo canto para mudar o tamanho. O gráfico vai junto no `.xlsx`.
 - **Arquivos de outros programas:** valores, fórmulas, abas, formatação e larguras entram. Gráficos, filtros e macros feitos em outros programas ficam de fora; na primeira vez que salvar, o original fica guardado ao lado como `nome (original).xlsx`.
 - **`.csv`:** guarda só a aba atual e só os valores, separados por `;`, como o Brasil usa.
+
+## Open Slides
+
+![Open Slides](imagens/slides.png)
+
+O Open Slides trabalha direto com arquivos `.pptx` no seu computador.
+
+- **Começar:** escolha um tema (Claro, Papel, Noite, Oceano, Floresta ou Código) ou **Abrir .pptx**. Uma apresentação nova vira rascunho até você clicar em **Salvar** e escolher onde guardar.
+- **Salva sozinho:** um segundo depois de cada mudança. Com um arquivo aberto, grava no próprio `.pptx`.
+- **Arquivo de outro programa:** textos, imagens, formas e anotações entram; uma faixa avisa o que ficou de fora. Na primeira vez que salvar, o original fica guardado ao lado, como `Nome (original).pptx`.
+- **Slides:** **+ Slide** escolhe o layout (título, título e conteúdo, duas colunas, seção, só título, em branco). Na lista à esquerda, arraste para mudar a ordem; ⧉ duplica e a lixeira apaga.
+- **Caixas:** clique para selecionar, arraste para mover e puxe os quadradinhos para mudar o tamanho (com Shift a imagem mantém a proporção). Clique duas vezes num texto para escrever. **T** cria uma caixa de texto, **▣** põe uma imagem (ou cole com Ctrl+V) e **Forma** desenha retângulo, elipse, seta ou linha.
+- **Formatação:** vale para a caixa inteira: fonte, tamanho, negrito, itálico, sublinhado, cor, alinhamento, marcadores e fundo.
+- **Tema e fundo:** sem nada selecionado, a barra troca o layout do slide, o tema da apresentação, a cor de fundo do slide e a transição.
+- **Animações:** com uma caixa selecionada, **Animação** escolhe como ela entra (aparecer, esmaecer, subir ou zoom). Cada caixa animada entra num clique, na ordem do slide.
+- **Anotações:** o campo embaixo do slide guarda o que você quer lembrar de falar.
+- **Apresentar:** **▶ Apresentar** (ou F5) abre em tela cheia do começo; Shift+F5 começa no slide atual. Avance com clique, → ou espaço; volte com ←. **B** escurece a tela e **Esc** sai.
+- **Modo apresentador:** você vê o slide atual, o próximo, as anotações, o cronômetro e a hora; a plateia vê só o slide no outro monitor. Sem segundo monitor, serve para ensaiar.
+- **PDF:** **PDF** (ou Ctrl+P) gera um slide por página.
+
+| Atalho | O que faz |
+| --- | --- |
+| Ctrl+S / Ctrl+Shift+S | Salvar / Salvar como |
+| Ctrl+O | Abrir |
+| Ctrl+M | Novo slide |
+| Ctrl+D | Duplicar a caixa |
+| Delete | Apagar a caixa |
+| Setas | Mover a caixa (com Shift, 10 em 10) |
+| Enter ou F2 | Escrever na caixa |
+| Ctrl+Z / Ctrl+Y | Desfazer / refazer |

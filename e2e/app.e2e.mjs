@@ -6,6 +6,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync, existsSync, writeFileSync, readFileSync } from "node:fs";
 import { Document, Packer, Paragraph, TextRun, HeadingLevel } from "docx";
 import JSZip from "jszip";
+import PptxGenJS from "pptxgenjs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -127,10 +128,11 @@ try {
   await cal.fill("input[aria-label='Local']", "Clínica Sorriso");
   await cal.click("dialog.evento button:has-text('Criar evento')");
   await cal.waitForSelector(".bloco:has-text('Consulta no dentista')", { timeout: 5000 }).catch(() => {});
-  ok("evento criado aparece na semana", (await cal.locator(".bloco:has-text('Consulta no dentista')").count()) === 1);
+  // perto da meia-noite o evento passa para o outro dia e aparece em dois pedaços
+  ok("evento criado aparece na semana", (await cal.locator(".bloco:has-text('Consulta no dentista')").count()) >= 1);
   await cal.keyboard.press("m");
   await cal.waitForSelector(".mes");
-  ok("e na visão Mês", (await cal.locator(".mes .chip:has-text('Consulta no dentista')").count()) === 1);
+  ok("e na visão Mês", (await cal.locator(".mes .chip:has-text('Consulta no dentista')").count()) >= 1);
   await launcher.bringToFront();
   await launcher.keyboard.press("Control+k");
   await launcher.keyboard.type("clinica sorriso");
@@ -246,6 +248,68 @@ try {
   await launcher.evaluate((c) => window.__TAURI_INTERNALS__.invoke("abrir_app", { id: "open-excel", itemId: null, tipo: null, caminho: c }), xlsx);
   await esperar(1500);
   ok("reabre o .xlsx igual", (await cel("D2")) === "30,5" && (await excel.locator(".grafico").count()) === 1);
+
+  // 7. Open Slides: abrir .pptx de outro programa, editar, salvar sozinho, rascunho, PDF e apresentar
+  const pptFora = join(home, "Reunião.pptx");
+  const gerador = new PptxGenJS();
+  gerador.layout = "LAYOUT_WIDE";
+  const sl = gerador.addSlide();
+  sl.addText("Resultados do trimestre", { x: 0.5, y: 0.4, w: 12, h: 1, fontSize: 36, bold: true });
+  sl.addText([{ text: "Vendas subiram", options: { bullet: true, breakLine: true } }, { text: "Custos caíram", options: { bullet: true } }], { x: 0.5, y: 1.6, w: 12, h: 3, fontSize: 24 });
+  sl.addShape("ellipse", { x: 10, y: 5, w: 2, h: 1.5, fill: { color: "FF8800" } });
+  sl.addNotes("Começar pelos números");
+  writeFileSync(pptFora, Buffer.from(await gerador.write({ outputType: "nodebuffer" })));
+  await launcher.evaluate((c) => window.__TAURI_INTERNALS__.invoke("abrir_app", { id: "open-slides", itemId: null, tipo: null, caminho: c }), pptFora);
+  const slides = await janela((u) => u.includes("app=open-slides"));
+  await slides.waitForSelector(".palco-edicao .el-texto", { timeout: 15000 }).catch(() => {});
+  const textosSlide = async () => (await slides.locator(".palco-edicao .el-texto").allInnerTexts()).join("|");
+  ok("Slides abre .pptx de outro programa", (await textosSlide()).includes("Resultados do trimestre") && (await textosSlide()).includes("Custos caíram") && (await slides.locator(".palco-edicao .el-forma").count()) === 1);
+  ok("com aviso e anotações", (await slides.locator(".faixa-word").count()) === 1 && (await slides.inputValue(".notas-slide")) === "Começar pelos números");
+  await slides.locator(".palco-edicao .el-texto").first().dblclick();
+  await slides.keyboard.press("End");
+  await slides.keyboard.type(" (revisado)");
+  await slides.keyboard.press("Escape");
+  await esperar(2500);
+  const zipPpt = await JSZip.loadAsync(readFileSync(pptFora));
+  ok("salvou sozinho no .pptx com a cópia exata", !!zipPpt.file("openslides/apresentacao.json") && (await zipPpt.file("ppt/slides/slide1.xml").async("string")).includes("(revisado)"));
+  ok("e guardou o original ao lado", existsSync(join(home, "Reunião (original).pptx")));
+
+  await slides.click("button[aria-label='Voltar para o início']");
+  await slides.waitForSelector(".temas-inicio");
+  ok("recentes do Slides mostram o arquivo", (await slides.locator(".lista-docs .t").allInnerTexts()).join("|").includes("Reunião.pptx"));
+  await slides.click(".cartao-tema:has-text('Noite')");
+  await slides.waitForSelector(".palco-edicao .el-texto");
+  await slides.locator(".palco-edicao .el-texto").first().dblclick();
+  await slides.keyboard.type("Apresentação nova");
+  await slides.keyboard.press("Escape");
+  await slides.selectOption("select[aria-label='Novo slide']", "conteudo");
+  await slides.selectOption("select[aria-label='Inserir forma']", "retangulo");
+  await slides.selectOption("select[aria-label='Animação']", "esmaecer");
+  await slides.keyboard.press("Escape");
+  await slides.selectOption("select[aria-label='Transição']", "empurrar");
+  await esperar(2000);
+  ok("apresentação nova vira rascunho salvo", existsSync(join(home, "rascunhos-slides")) && readdirSync(join(home, "rascunhos-slides")).some((f) => f.endsWith(".json")));
+  const pptNovo = join(home, "nova.pptx");
+  await slides.evaluate((c) => window.__slides.salvarComo(c), pptNovo);
+  const zn = await JSZip.loadAsync(readFileSync(pptNovo));
+  const x2 = await zn.file("ppt/slides/slide2.xml").async("string");
+  ok("salva .pptx com transição e animação", x2.includes("<p:push") && x2.includes('nodeType="clickEffect"'));
+  const pdfSlides = join(home, "slides.pdf");
+  await slides.evaluate((c) => window.__slides.pdf(c), pdfSlides);
+  const bp = existsSync(pdfSlides) ? readFileSync(pdfSlides) : Buffer.alloc(0);
+  ok("exporta PDF com um slide por página", bp.subarray(0, 4).toString() === "%PDF" && (bp.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length === 2);
+  await slides.click("button:has-text('Apresentar')");
+  await slides.waitForSelector(".apresentando .palco", { timeout: 5000 }).catch(() => {});
+  ok("apresentar abre o primeiro slide", (await slides.locator(".apresentando .palco").innerText().catch(() => "")).includes("Apresentação nova"));
+  await slides.keyboard.press("ArrowRight");
+  await esperar(300);
+  const antes = await slides.locator(".apresentando .el-forma").count();
+  await slides.keyboard.press("ArrowRight");
+  await esperar(300);
+  ok("animação aparece no clique", antes === 0 && (await slides.locator(".apresentando .el-forma").count()) === 1);
+  await slides.keyboard.press("Escape");
+  await esperar(500);
+  ok("Esc sai da apresentação", (await slides.locator(".apresentando").count()) === 0);
 } catch (e) {
   ok(`sem erro inesperado (${e.message})`, false);
 } finally {

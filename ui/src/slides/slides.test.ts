@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import JSZip from "jszip";
+import { duplicarSlide, moverItem, novaApresentacao, novoSlide, tituloDe, trocarLayout, type Texto } from "./modelo";
+import { PARTE_FIEL, dePptx, enxertar, paraPptx } from "./pptx";
+
+const textos = (s: { elementos: any[] }) => s.elementos.filter((e): e is Texto => e.tipo === "texto");
+
+describe("modelo", () => {
+  it("layout novo traz as caixas e trocar mantém o texto", () => {
+    const s = novoSlide("conteudo");
+    expect(textos(s).map((e) => e.papel)).toEqual(["titulo", "corpo"]);
+    textos(s)[0].texto = "Resultados";
+    textos(s)[1].texto = "Cresceu 20%";
+    const d = trocarLayout(s, "duas");
+    expect(textos(d).map((e) => e.texto)).toEqual(["Resultados", "Cresceu 20%", ""]);
+    const so = trocarLayout(s, "so-titulo");
+    expect(textos(so).map((e) => [e.papel, e.texto])).toEqual([["titulo", "Resultados"], ["livre", "Cresceu 20%"]]);
+  });
+  it("duplicar troca ids, mover reordena, título vem do primeiro título", () => {
+    const a = novaApresentacao();
+    textos(a.slides[0])[0].texto = "Plano 2027\nsegunda linha";
+    const d = duplicarSlide(a.slides[0]);
+    expect(d.id).not.toBe(a.slides[0].id);
+    expect(d.elementos[0].id).not.toBe(a.slides[0].elementos[0].id);
+    expect(moverItem([1, 2, 3, 4], 0, 2)).toEqual([2, 3, 1, 4]);
+    expect(tituloDe(a)).toBe("Plano 2027");
+  });
+});
+
+describe(".pptx", () => {
+  it("põe transição e animações na ordem certa do XML", () => {
+    const s = novoSlide("conteudo");
+    s.transicao = "esmaecer";
+    s.elementos[1].animacao = "subir";
+    const xml = `<p:sld><p:cSld><p:spTree><p:sp><p:nvSpPr><p:cNvPr id="7" name="os-${s.elementos[1].id}"/></p:nvSpPr></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
+    const r = enxertar(xml, s);
+    expect(r).toMatch(/<\/p:clrMapOvr><p:transition spd="med"><p:fade\/><\/p:transition><p:timing>/);
+    expect(r).toContain('<p:spTgt spid="7"/>');
+    expect(r).toContain("ppt_y");
+  });
+  it("grava um .pptx de verdade e reabre igual", async () => {
+    const a = novaApresentacao("noite");
+    textos(a.slides[0])[0].texto = "Plano 2027";
+    textos(a.slides[0])[1].texto = "Equipe de vendas";
+    const s2 = novoSlide("conteudo");
+    textos(s2)[0].texto = "Metas";
+    textos(s2)[1].texto = "Crescer 20%\nAbrir 3 lojas";
+    s2.elementos[1].animacao = "esmaecer";
+    s2.transicao = "empurrar";
+    s2.notas = "Falar devagar";
+    s2.elementos.push({ id: "forma1", tipo: "forma", forma: "elipse", x: 700, y: 380, w: 120, h: 120, preenchimento: "#ff7ab6", borda: null, espessura: 2, animacao: "zoom" });
+    s2.elementos.push({ id: "img1", tipo: "imagem", src: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", x: 40, y: 400, w: 100, h: 100, animacao: "nenhuma" });
+    a.slides.push(s2);
+    const bytes = await paraPptx(a);
+    const zip = await JSZip.loadAsync(bytes);
+    const x2 = await zip.file("ppt/slides/slide2.xml")!.async("string");
+    expect(x2).toContain("<p:push");
+    expect((x2.match(/nodeType="clickEffect"/g) ?? []).length).toBe(2);
+    expect(x2).toContain("Abrir 3 lojas");
+    expect(Object.keys(zip.files).some((n) => n.startsWith("ppt/media/"))).toBe(true);
+    expect(Object.keys(zip.files).some((n) => n.startsWith("ppt/notesSlides/"))).toBe(true);
+    expect(zip.file(PARTE_FIEL)).toBeTruthy();
+    if (process.env.SAIDA_PPTX) (await import("node:fs")).writeFileSync(process.env.SAIDA_PPTX, bytes);
+    const volta = await dePptx(bytes);
+    expect(volta.fiel).toBe(true);
+    expect(volta.apresentacao).toEqual(a);
+  });
+});

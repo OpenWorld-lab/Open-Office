@@ -112,6 +112,7 @@ fn abrir_janela(app: &tauri::AppHandle, id: &str, item: Option<Item>) -> Result<
         "open-calendar" => ("Open Calendar", include_bytes!("../../brand/icons/open-calendar.png")),
         "open-word" => ("Open Word", include_bytes!("../../brand/icons/open-word.png")),
         "open-excel" => ("Open Excel", include_bytes!("../../brand/icons/open-excel.png")),
+        "open-slides" => ("Open Slides", include_bytes!("../../brand/icons/open-slides.png")),
         _ => return Err("esse app ainda não está disponível".into()),
     };
     if let Some(janela) = app.get_webview_window(id) {
@@ -144,7 +145,7 @@ async fn abrir_app(app: tauri::AppHandle, id: String, item_id: Option<i64>, tipo
     let padrao = match id.as_str() {
         "open-notes" => "nota",
         "open-calendar" => "evento",
-        "open-word" | "open-excel" => "arquivo",
+        "open-word" | "open-excel" | "open-slides" => "arquivo",
         _ => "lista",
     };
     let item = match (item_id, caminho) {
@@ -154,6 +155,75 @@ async fn abrir_app(app: tauri::AppHandle, id: String, item_id: Option<i64>, tipo
     };
     abrir_janela(&app, &id, item)
 }
+// ---------- open-slides ----------
+
+const SLIDES: &str = "open-slides";
+const RASCUNHOS_SLIDES: &str = "rascunhos-slides";
+
+#[tauri::command]
+fn slides_marcar_recente(estado: St, caminho: String, titulo: String) -> Result<(), String> {
+    word::marcar_recente_de(&*estado.banco()?, SLIDES, &caminho, &titulo, agora()).map_err(erro)
+}
+
+#[tauri::command]
+fn slides_recentes(estado: St) -> Result<Vec<word::Recente>, String> {
+    word::recentes_de(&*estado.banco()?, SLIDES).map_err(erro)
+}
+
+#[tauri::command]
+fn slides_rascunhos(estado: St) -> Vec<word::Rascunho> {
+    word::rascunhos(&estado.home, RASCUNHOS_SLIDES)
+}
+
+#[tauri::command]
+fn slides_guardar_rascunho(estado: St, id: String, json: String) -> Result<(), String> {
+    word::guardar_rascunho(&estado.home, RASCUNHOS_SLIDES, &id, &json)
+}
+
+#[tauri::command]
+fn slides_ler_rascunho(estado: St, id: String) -> Result<String, String> {
+    word::ler_rascunho(&estado.home, RASCUNHOS_SLIDES, &id)
+}
+
+#[tauri::command]
+fn slides_apagar_rascunho(estado: St, id: String) -> Result<(), String> {
+    word::apagar_rascunho(&estado.home, RASCUNHOS_SLIDES, &id)
+}
+
+/// Abre (ou fecha) a janela da plateia em tela cheia no outro monitor.
+/// Devolve false se não há segundo monitor (aí a tela muda não abre).
+#[tauri::command]
+async fn slides_plateia(app: tauri::AppHandle, abrir: bool) -> Result<bool, String> {
+    const ROTULO: &str = "open-slides-plateia";
+    if !abrir {
+        if let Some(j) = app.get_webview_window(ROTULO) {
+            j.destroy().map_err(|e| e.to_string())?;
+        }
+        return Ok(true);
+    }
+    if app.get_webview_window(ROTULO).is_some() {
+        return Ok(true);
+    }
+    let atual = app.get_webview_window(SLIDES).and_then(|j| j.current_monitor().ok().flatten());
+    let monitores = app.available_monitors().map_err(|e| e.to_string())?;
+    let outro = monitores.into_iter().find(|m| atual.as_ref().map(|a| a.position() != m.position()).unwrap_or(false));
+    let Some(m) = outro else { return Ok(false) };
+    let escala = m.scale_factor();
+    let pos = m.position().to_logical::<f64>(escala);
+    let tam = m.size().to_logical::<f64>(escala);
+    WebviewWindowBuilder::new(&app, ROTULO, WebviewUrl::App("index.html?app=open-slides&plateia=1".into()))
+        .title("Open Slides — apresentação")
+        .icon(tauri::image::Image::from_bytes(include_bytes!("../../brand/icons/open-slides.png")).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?
+        .position(pos.x, pos.y)
+        .inner_size(tam.width, tam.height)
+        .decorations(false)
+        .fullscreen(true)
+        .build()
+        .map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
 // ---------- open-notes ----------
 
 #[tauri::command]
@@ -941,6 +1011,13 @@ pub fn run() {
             word_guardar_rascunho,
             word_ler_rascunho,
             word_apagar_rascunho,
+            slides_marcar_recente,
+            slides_recentes,
+            slides_rascunhos,
+            slides_guardar_rascunho,
+            slides_ler_rascunho,
+            slides_apagar_rascunho,
+            slides_plateia,
             excel::excel_novo,
             excel::excel_abrir,
             excel::excel_abrir_rascunho,

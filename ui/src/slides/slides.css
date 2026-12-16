@@ -1,0 +1,97 @@
+.slides { --laranja: #d0532c; display: flex; flex-direction: column; height: 100vh; background: var(--bg2); color: var(--text); font: var(--text-body) var(--font); }
+.inicio-slides { width: min(860px, calc(100% - 48px)); margin: 0 auto; padding: 36px 0; overflow-y: auto; }
+.marca-slides { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
+.marca-slides svg, .slides .lista-docs svg { color: var(--laranja); }
+.marca-slides h1 { margin: 0; font: 600 22px var(--font-bold); }
+.inicio-slides .micro-label { margin: 18px 0 8px; }
+.inicio-slides .dica { color: var(--text3); font-size: var(--text-muted); }
+.temas-inicio { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; margin-bottom: 26px; }
+.cartao-tema { display: grid; gap: 8px; padding: 0; border: 0; background: none; color: var(--text); font: 600 var(--text-muted) var(--font); text-align: left; cursor: pointer; }
+.cartao-tema .amostra { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow-card); transition: transform var(--dur-hover) var(--ease-out-expo), border-color var(--dur-hover); overflow: hidden; }
+.cartao-tema .amostra b { font-size: 28px; }
+.cartao-tema .amostra i { position: absolute; left: 14%; right: 14%; bottom: 18%; height: 4px; border-radius: 2px; }
+.cartao-tema .amostra.abrir { background: var(--surface); color: var(--text3); }
+.cartao-tema:hover .amostra { transform: translateY(-2px); border-color: var(--laranja); }
+.slides .mini { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: var(--radius-small); background: transparent; color: var(--text3); cursor: pointer; font: inherit; }
+.slides .mini:hover { background: var(--surface-hover); color: var(--text); }
+.topo-slides { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: var(--bg); border-bottom: 1px solid var(--border); }
+.slides .ferramentas .fonte { width: 124px; } .slides .ferramentas .tamanho { width: 58px; }
+.slides .ferr.cor .balde { font-weight: 400; }
+.corpo-slides { flex: 1; min-height: 0; display: flex; }
+
+/* lista de slides */
+.lista-slides { width: 206px; flex: none; overflow-y: auto; padding: 12px 10px 20px 6px; background: var(--bg); border-right: 1px solid var(--border); }
+.mini-slide { position: relative; display: grid; grid-template-columns: 22px 1fr; align-items: start; gap: 4px; margin-bottom: 10px; }
+.mini-slide .num { padding-top: 2px; color: var(--text3); font-size: var(--text-small); text-align: right; }
+.quadro-mini { padding: 0; border: 2px solid transparent; border-radius: 5px; background: none; cursor: pointer; line-height: 0; box-shadow: 0 0 0 1px var(--border); overflow: hidden; }
+.mini-slide.ativo .quadro-mini { border-color: var(--laranja); box-shadow: none; }
+.mini-slide.alvo .quadro-mini:hover { border-color: var(--laranja); border-style: dashed; }
+.acoes-mini { position: absolute; right: 4px; bottom: 4px; display: flex; gap: 2px; padding: 2px; border-radius: 6px; background: var(--bg); box-shadow: var(--shadow-card); }
+.novo-slide { display: flex; align-items: center; justify-content: center; gap: 6px; width: calc(100% - 26px); margin-left: 26px; padding: 8px; border: 1px dashed var(--border); border-radius: 6px; background: transparent; color: var(--text2); font: inherit; cursor: pointer; }
+.novo-slide:hover { border-color: var(--laranja); color: var(--laranja); }
+
+/* palco */
+.centro-slides { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.palco-edicao { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; outline: none; }
+.moldura { position: relative; box-shadow: 0 6px 28px rgba(0, 0, 0, 0.16); }
+.notas-slide { height: 86px; flex: none; margin: 0; padding: 10px 16px; border: 0; border-top: 1px solid var(--border); background: var(--bg); color: var(--text); font: var(--text-body) var(--font); resize: vertical; outline: none; }
+.notas-slide:focus { box-shadow: inset 0 2px 0 var(--laranja); }
+.caixa-sel { position: absolute; pointer-events: none; outline: 1.5px solid var(--laranja); }
+.caixa-sel.editando { outline-style: dashed; }
+.alca { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border: 1.5px solid var(--laranja); border-radius: 2px; background: #fff; pointer-events: auto; }
+.alca.nw { left: 0; top: 0; cursor: nwse-resize; } .alca.n { left: 50%; top: 0; cursor: ns-resize; } .alca.ne { left: 100%; top: 0; cursor: nesw-resize; }
+.alca.e { left: 100%; top: 50%; cursor: ew-resize; } .alca.se { left: 100%; top: 100%; cursor: nwse-resize; } .alca.s { left: 50%; top: 100%; cursor: ns-resize; }
+.alca.sw { left: 0; top: 100%; cursor: nesw-resize; } .alca.w { left: 0; top: 50%; cursor: ew-resize; }
+.rodape-slides { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 14px; background: var(--bg2); border-top: 1px solid var(--border); color: var(--text3); font-size: var(--text-muted); }
+.rodape-slides .espaco { flex: 1; }
+.status-slides.erro { color: var(--danger, #b42318); font-weight: 600; }
+.aviso-slides { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 60; max-width: 560px; padding: 10px 16px; border-radius: var(--radius-button); background: #1b1b1b; color: #fff; font-size: var(--text-muted); box-shadow: var(--shadow-card); }
+
+/* o slide em si (mesmo desenho na edição, miniaturas e apresentação) */
+.vista-slide { position: relative; overflow: hidden; }
+.folha-slide { position: absolute; left: 0; top: 0; width: 960px; height: 540px; transform-origin: 0 0; overflow: hidden; }
+.el { position: absolute; }
+.palco-edicao .el { cursor: move; }
+.el img { display: block; width: 100%; height: 100%; object-fit: fill; user-select: none; }
+.forma-el { display: block; overflow: visible; }
+.texto-el { box-sizing: border-box; display: flex; flex-direction: column; width: 100%; height: 100%; padding: 6.67px; line-height: 1.2; white-space: pre-wrap; overflow-wrap: break-word; overflow: visible; }
+.texto-el .linha { min-height: 1.2em; }
+.texto-el .marcador { position: relative; padding-left: 1.1em; }
+.texto-el .marcador::before { content: "•"; position: absolute; left: 0.15em; }
+.texto-el.dica { outline: 1.5px dashed rgba(128, 128, 128, 0.55); opacity: 0.55; }
+.editor-texto { margin: 0; border: 0; outline: none; resize: none; overflow: hidden; display: block; cursor: text; }
+
+/* apresentar */
+.apresentando { position: fixed; inset: 0; z-index: 100; background: #000; color: #fff; }
+.palco { width: 100%; height: 100%; display: grid; place-items: center; cursor: none; }
+.apresentador .palco { cursor: pointer; }
+.palco .fim { color: #bbb; font: 18px var(--font); }
+.apresentador { display: flex; flex-direction: column; background: #101214; }
+.painel-apresentador { flex: 1; min-height: 0; display: grid; grid-template-columns: 62% 1fr; gap: 20px; padding: 20px; }
+.painel-apresentador .atual { min-width: 0; display: grid; }
+.painel-apresentador aside { min-width: 0; display: flex; flex-direction: column; gap: 8px; color: #d8dbe0; }
+.painel-apresentador .micro-label { color: #8b9099; }
+.seguinte { line-height: 0; }
+.notas-apresentador { flex: 1; overflow-y: auto; padding: 12px; border-radius: 8px; background: #1b1e22; font: 18px/1.5 var(--font); white-space: pre-wrap; }
+.barra-apresentador { display: flex; align-items: center; gap: 14px; padding: 10px 20px; background: #181b1f; color: #d8dbe0; font-size: var(--text-body); }
+.barra-apresentador .tempo { font: 600 22px var(--font-mono, monospace); color: #fff; }
+.barra-apresentador .hora { color: #8b9099; }
+.barra-apresentador .espaco { flex: 1; }
+
+/* transições e animações (as mesmas que vão para o .pptx) */
+@keyframes os-fade { from { opacity: 0; } }
+@keyframes os-push { from { transform: translateY(100%); } }
+@keyframes os-cover { from { transform: translateX(100%); } }
+@keyframes os-zoom { from { transform: scale(0.3); opacity: 0; } }
+@keyframes os-sobe { from { transform: translateY(54px); opacity: 0; } }
+.trans-esmaecer { animation: os-fade 0.5s ease-out; }
+.trans-empurrar { animation: os-push 0.5s ease-out; }
+.trans-cobrir { animation: os-cover 0.5s ease-out; }
+.trans-zoom { animation: os-zoom 0.5s ease-out; }
+.palco > div { overflow: hidden; }
+.anim-esmaecer { animation: os-fade 0.5s ease-out; }
+.anim-subir { animation: os-sobe 0.5s ease-out; }
+.anim-zoom { animation: os-zoom 0.5s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .trans-esmaecer, .trans-empurrar, .trans-cobrir, .trans-zoom, .anim-esmaecer, .anim-subir, .anim-zoom { animation-duration: 0.01s; }
+}

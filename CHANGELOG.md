@@ -92,3 +92,17 @@
 - **Uma janela, um documento:** abrir outro salva o atual antes. Documentos não entram na busca global (vivem fora do app).
 - **Gancho de teste:** com `open-office-e2e=1` no localStorage, a janela do Word expõe `window.__word.pdf(caminho)`, só para o teste de ponta a ponta exportar PDF sem a janela de salvar do sistema.
 - **Conferido no Microsoft Word:** um `.docx` salvo pelo Open Word (com a parte extra) abre sem aviso, com páginas, tabela, imagem, lista, alinhamento, cor, tamanho e fonte certos.
+
+## 2026-12-16 — Open Slides (v0.5.0)
+
+- **Arquivos:** `.pptx` no PC, como no Word e no Excel. Sem arquivo, a apresentação vive como rascunho em `rascunhos-slides/`.
+- **Tudo na interface:** o modelo, a gravação e a leitura do `.pptx` ficam em TypeScript; o núcleo em Rust só lê e grava arquivos, guarda recentes e rascunhos e abre a janela da plateia.
+- **Gravação:** pptxgenjs (MIT) monta o arquivo; transições e animações de entrada são enxertadas depois no XML de cada slide (`p:transition` e `p:timing`), porque a biblioteca não as escreve.
+- **Cópia exata:** o arquivo leva a parte `openslides/apresentacao.json` com o hash dos slides. Se ninguém mexeu no arquivo por fora, o app reabre dela, sem perder nada; se mexeram, converte o XML de novo.
+- **Arquivo de outro programa:** entram textos (com herança do layout e do mestre), imagens, formas, grupos, fundos e anotações. Imagens EMF/WMF ficam de fora com aviso; qualquer transição vira "Esmaecer". O original é guardado ao lado na primeira vez que salvar.
+- **Formatação por caixa, não por palavra:** cada caixa de texto tem um estilo só. Deixa o editor simples; negrito no meio da frase fica para depois.
+- **Layouts + caixas livres:** 6 layouts; trocar o layout mantém o texto e o que sobra vira caixa livre.
+- **Temas:** 6 temas prontos com as fontes Roboto, Roboto Serif e Roboto Mono, que já vêm com o app.
+- **Animações:** só de entrada (aparecer, esmaecer, subir, zoom), uma por clique, na ordem do slide.
+- **Modo apresentador:** a plateia vê uma segunda janela, sem bordas e em tela cheia no outro monitor, sincronizada por eventos do Tauri.
+- **PDF:** pdfmake, um slide por página (720×405 pt), reaproveitando o gerador do Word.

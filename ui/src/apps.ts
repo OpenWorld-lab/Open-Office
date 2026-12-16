@@ -12,7 +12,7 @@ export const APPS: App[] = [
   { id: "open-tasks", nome: "Open Tasks", descricao: "Tarefas e Kanban", pronto: true },
   { id: "open-word", nome: "Open Word", descricao: "Textos", pronto: true },
   { id: "open-excel", nome: "Open Excel", descricao: "Planilhas", pronto: true },
-  { id: "open-slides", nome: "Open Slides", descricao: "Apresentações", pronto: false },
+  { id: "open-slides", nome: "Open Slides", descricao: "Apresentações", pronto: true },
   { id: "open-calendar", nome: "Open Calendar", descricao: "Agenda", pronto: true },
   { id: "open-mail", nome: "Open Mail", descricao: "E-mail", pronto: false },
   { id: "open-teams", nome: "Open Teams", descricao: "Conversas", pronto: false },
