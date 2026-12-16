@@ -151,3 +151,12 @@ O Open Slides trabalha direto com arquivos `.pptx` no seu computador.
 | Setas | Mover a caixa (com Shift, 10 em 10) |
 | Enter ou F2 | Escrever na caixa |
 | Ctrl+Z / Ctrl+Y | Desfazer / refazer |
+## Open Mail
+
+- **Ligar a conta:** abra o Open Mail, clique em **Adicionar conta** e escreva seu nome, e-mail e senha. Muitos provedores pedem uma **senha de app** (criada nas configurações de segurança da conta) e que o acesso por IMAP esteja ligado. Se o app não achar os servidores sozinho, abra **Servidores** e preencha.
+- A senha fica no cofre do sistema, não no banco do Open Office.
+- **Ler:** clique na mensagem. Imagens de fora não carregam, para ninguém saber que você abriu. Clique num anexo para salvar.
+- **Responder:** Responder, Todos ou Encaminhar. **Ctrl+Enter** envia.
+- **Organizar:** estrela, marcar como não lida, **Mover para…** e a lixeira (tecla Delete).
+- **Atualizar:** o app busca mensagens novas sozinho a cada 3 minutos; o botão ⟳ (ou F5) busca na hora.
+- Mais de uma conta: use o **+** embaixo da lista de pastas.

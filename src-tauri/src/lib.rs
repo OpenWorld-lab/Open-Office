@@ -4,6 +4,7 @@ mod calc;
 mod calendar;
 mod db;
 mod excel;
+mod mail;
 mod launcher;
 mod notes;
 mod paths;
@@ -118,6 +119,7 @@ fn abrir_janela(app: &tauri::AppHandle, id: &str, item: Option<Item>) -> Result<
         "open-tasks" => ("Open Tasks", include_bytes!("../../brand/icons/open-tasks.png")),
         "open-calendar" => ("Open Calendar", include_bytes!("../../brand/icons/open-calendar.png")),
         "open-word" => ("Open Word", include_bytes!("../../brand/icons/open-word.png")),
+        "open-mail" => ("Open Mail", include_bytes!("../../brand/icons/open-mail.png")),
         "open-excel" => ("Open Excel", include_bytes!("../../brand/icons/open-excel.png")),
         "open-slides" => ("Open Slides", include_bytes!("../../brand/icons/open-slides.png")),
         _ => return Err("esse app ainda não está disponível".into()),
@@ -497,6 +499,264 @@ fn tarefas_importar(estado: St, arquivo: PathBuf) -> Result<i64, String> {
     tasks::importar_lista(&*estado.banco()?, &arquivo, agora())
 }
 
+// ---------- open-mail ----------
+
+/// Roda o que fala com a rede fora da janela, sem travar a tela.
+async fn na_rede<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
+}
+
+/// Agrupa mensagens pela pasta: (nome da pasta, uids, ids).
+fn mail_por_pasta(c: &rusqlite::Connection, ids: &[i64]) -> Result<(i64, Vec<(i64, String, Vec<u32>, Vec<i64>)>), String> {
+    let mut conta = 0;
+    let mut grupos: Vec<(i64, String, Vec<u32>, Vec<i64>)> = vec![];
+    for id in ids {
+        let (k, p, nome, uid) = mail::local(c, *id)?;
+        conta = k;
+        match grupos.iter_mut().find(|g| g.0 == p) {
+            Some(g) => { g.2.push(uid); g.3.push(*id); }
+            None => grupos.push((p, nome, vec![uid], vec![*id])),
+        }
+    }
+    Ok((conta, grupos))
+}
+
+fn mail_sessao(e: &Estado, conta: i64) -> Result<(mail::Conta, mail::Sessao), String> {
+    let k = mail::conta(&*e.banco()?, conta)?;
+    let senha = mail::ler_senha(&e.home, conta)?;
+    let s = mail::conectar(&k, &senha)?;
+    Ok((k, s))
+}
+
+#[tauri::command]
+fn mail_contas(estado: St) -> Result<Vec<mail::Conta>, String> {
+    mail::contas(&*estado.banco()?).map_err(erro)
+}
+
+#[tauri::command]
+fn mail_sugerir(email: String) -> mail::Conta {
+    mail::sugerir(&email)
+}
+
+#[tauri::command]
+async fn mail_conta_salvar(app: tauri::AppHandle, conta: mail::Conta, senha: Option<String>) -> Result<i64, String> {
+    na_rede(move || {
+        let e = app.state::<Estado>();
+        let mut k = conta;
+        k.email = k.email.trim().to_string();
+        if !k.email.contains('@') {
+            return Err("escreva o endereço de e-mail completo".into());
+        }
+        if k.usuario.trim().is_empty() {
+            k.usuario = k.email.clone();
+        }
+        let senha = match senha.filter(|s| !s.is_empty()) {
+            Some(s) => s,
+            None if k.id != 0 => mail::ler_senha(&e.home, k.id)?,
+            None => return Err("falta a senha".into()),
+        };
+        // confere entrada e saída antes de guardar
+        let mut s = mail::conectar(&k, &senha)?;
+        let lista = mail::listar_pastas(&mut s)?;
+        let _ = s.logout();
+        mail::testar_smtp(&k, &senha)?;
+        let id = mail::salvar_conta(&*e.banco()?, &k, agora()).map_err(erro)?;
+        mail::guardar_senha(&e.home, id, &senha)?;
+        mail::gravar_pastas(&*e.banco()?, id, &lista).map_err(erro)?;
+        Ok(id)
+    })
+    .await
+}
+
+#[tauri::command]
+fn mail_conta_apagar(estado: St, id: i64) -> Result<(), String> {
+    mail::apagar_conta(&*estado.banco()?, id).map_err(erro)?;
+    mail::apagar_senha(&estado.home, id);
+    Ok(())
+}
+
+#[tauri::command]
+fn mail_pastas(estado: St, conta: i64) -> Result<Vec<mail::Pasta>, String> {
+    mail::pastas(&*estado.banco()?, conta).map_err(erro)
+}
+
+/// Atualiza a lista de pastas e traz o que é novo na pasta pedida (sem pasta: a caixa de entrada).
+#[tauri::command]
+async fn mail_sincronizar(app: tauri::AppHandle, conta: i64, pasta: Option<i64>) -> Result<usize, String> {
+    na_rede(move || {
+        let e = app.state::<Estado>();
+        let (_, mut s) = mail_sessao(&e, conta)?;
+        let lista = mail::listar_pastas(&mut s)?;
+        mail::gravar_pastas(&*e.banco()?, conta, &lista).map_err(erro)?;
+        let alvo = {
+            let c = e.banco()?;
+            match pasta {
+                Some(p) => c.query_row("SELECT id, nome FROM mail_pastas WHERE id = ?1 AND conta = ?2", [p, conta], |r| Ok((r.get(0)?, r.get(1)?))).ok(),
+                None => mail::pasta_com_papel(&c, conta, "entrada").map_err(erro)?,
+            }
+        };
+        let n = match alvo {
+            Some((id, nome)) => mail::sincronizar_pasta(&e.banco, &mut s, id, &nome)?,
+            None => 0,
+        };
+        let _ = s.logout();
+        Ok(n)
+    })
+    .await
+}
+
+#[tauri::command]
+fn mail_lista(estado: St, pasta: i64, busca: String, limite: u32) -> Result<Vec<mail::Resumo>, String> {
+    mail::lista(&*estado.banco()?, pasta, &busca, limite.clamp(1, 2000)).map_err(erro)
+}
+
+#[tauri::command]
+async fn mail_abrir(app: tauri::AppHandle, id: i64) -> Result<mail::Aberta, String> {
+    na_rede(move || {
+        let e = app.state::<Estado>();
+        let (conta, pasta, nome, uid) = mail::local(&*e.banco()?, id)?;
+        let (guardado, lida, estrela): (Option<Vec<u8>>, bool, bool) = {
+            let c = e.banco()?;
+            let (l, s) = c.query_row("SELECT lida, estrela FROM mail_msgs WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(erro)?;
+            (mail::bruto(&c, id).map_err(erro)?, l, s)
+        };
+        let bytes = match guardado {
+            Some(b) => {
+                if !lida {
+                    if let Ok((_, mut s)) = mail_sessao(&e, conta) {
+                        let _ = mail::marcar_servidor(&mut s, &nome, &[uid], "\\Seen", true);
+                        let _ = s.logout();
+                    }
+                }
+                b
+            }
+            None => {
+                let (_, mut s) = mail_sessao(&e, conta)?;
+                let b = mail::baixar(&mut s, &nome, uid, !lida)?;
+                let _ = s.logout();
+                mail::gravar_bruto(&*e.banco()?, id, &b).map_err(erro)?;
+                b
+            }
+        };
+        mail::marcar_local(&*e.banco()?, &[id], "lida", true)?;
+        Ok(mail::abrir(id, conta, pasta, estrela, &bytes))
+    })
+    .await
+}
+
+#[tauri::command]
+async fn mail_marcar(app: tauri::AppHandle, ids: Vec<i64>, campo: String, valor: bool) -> Result<(), String> {
+    na_rede(move || {
+        let e = app.state::<Estado>();
+        let flag = match campo.as_str() {
+            "lida" => "\\Seen",
+            "estrela" => "\\Flagged",
+            _ => return Err("marca desconhecida".into()),
+        };
+        let (conta, grupos) = mail_por_pasta(&*e.banco()?, &ids)?;
+        mail::marcar_local(&*e.banco()?, &ids, &campo, valor)?;
+        if grupos.is_empty() {
+            return Ok(());
+        }
+        let (_, mut s) = mail_sessao(&e, conta)?;
+        for (_, nome, uids, _) in &grupos {
+            mail::marcar_servidor(&mut s, nome, uids, flag, valor)?;
+        }
+        let _ = s.logout();
+        Ok(())
+    })
+    .await
+}
+
+/// Move para a pasta `destino`. Sem destino: para a lixeira (ou some de vez, se já estiver nela).
+#[tauri::command]
+async fn mail_mover(app: tauri::AppHandle, ids: Vec<i64>, destino: Option<i64>) -> Result<(), String> {
+    na_rede(move || {
+        let e = app.state::<Estado>();
+        let (conta, grupos) = mail_por_pasta(&*e.banco()?, &ids)?;
+        if grupos.is_empty() {
+            return Ok(());
+        }
+        let alvo: Option<(i64, String)> = {
+            let c = e.banco()?;
+            match destino {
+                Some(d) => c.query_row("SELECT id, nome FROM mail_pastas WHERE id = ?1 AND conta = ?2", [d, conta], |r| Ok((r.get(0)?, r.get(1)?))).ok(),
+                None => mail::pasta_com_papel(&c, conta, "lixeira").map_err(erro)?,
+            }
+        };
+        let (_, mut s) = mail_sessao(&e, conta)?;
+        for (pasta, nome, uids, idsg) in &grupos {
+            let para = alvo.as_ref().filter(|(id, _)| id != pasta).map(|(_, n)| n.as_str());
+            mail::mover_servidor(&mut s, nome, uids, para)?;
+            mail::apagar_local(&*e.banco()?, idsg).map_err(erro)?;
+        }
+        let _ = s.logout();
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn mail_enviar(app: tauri::AppHandle, conta: i64, rascunho: mail::Rascunho) -> Result<(), String> {
+    na_rede(move || {
+        let e = app.state::<Estado>();
+        let k = mail::conta(&*e.banco()?, conta)?;
+        let senha = mail::ler_senha(&e.home, conta)?;
+        let original = match rascunho.responde_a {
+            Some(id) => {
+                let c = e.banco()?;
+                c.query_row("SELECT message_id, referencias FROM mail_msgs WHERE id = ?1", [id], |r| Ok((r.get::<_, Option<String>>(0)?, r.get::<_, String>(1)?)))
+                    .ok()
+                    .and_then(|(m, r)| m.map(|m| (m, r)))
+            }
+            None => None,
+        };
+        let msg = mail::montar(&k, &rascunho, original)?;
+        mail::enviar_smtp(&k, &senha, &msg)?;
+        // depois de mandar, o resto não pode dar erro na tela: a mensagem já saiu
+        if let Ok(mut s) = mail::conectar(&k, &senha) {
+            if !mail::guarda_enviados_sozinho(&k) {
+                if let Ok(Some((_, nome))) = mail::pasta_com_papel(&*e.banco()?, conta, "enviados") {
+                    let _ = s.append_with_flags(&nome, msg.formatted(), &[imap::types::Flag::Seen]);
+                }
+            }
+            if let Some(id) = rascunho.responde_a {
+                if let Ok((_, _, nome, uid)) = mail::local(&*e.banco()?, id) {
+                    let _ = mail::marcar_servidor(&mut s, &nome, &[uid], "\\Answered", true);
+                }
+            }
+            let _ = s.logout();
+        }
+        if let Some(id) = rascunho.responde_a {
+            let _ = mail::marcar_local(&*e.banco()?, &[id], "respondida", true);
+        }
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+fn mail_salvar_anexo(estado: St, id: i64, indice: usize, caminho: String) -> Result<(), String> {
+    let bytes = mail::bruto(&*estado.banco()?, id).map_err(erro)?.ok_or("abra a mensagem antes")?;
+    let dados = mail::anexo(&bytes, indice).ok_or("não achei esse anexo")?;
+    std::fs::write(&caminho, dados).map_err(|e| format!("não consegui salvar: {e}"))
+}
+
+/// Abre um link de mensagem no navegador do sistema (só http, https e mailto).
+#[tauri::command]
+fn abrir_link(url: String) -> Result<(), String> {
+    let u = url.trim();
+    if !(u.starts_with("https://") || u.starts_with("http://") || u.starts_with("mailto:")) || u.chars().any(|c| c.is_control() || c == '"') {
+        return Err("esse link não pode ser aberto".into());
+    }
+    #[cfg(target_os = "windows")]
+    let r = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", u]).spawn();
+    #[cfg(target_os = "macos")]
+    let r = std::process::Command::new("open").arg(u).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let r = std::process::Command::new("xdg-open").arg(u).spawn();
+    r.map(|_| ()).map_err(|e| e.to_string())
+}
 // ---------- open-calendar ----------
 
 fn calendario_mudou(app: &tauri::AppHandle) {
@@ -1047,6 +1307,19 @@ pub fn run() {
             excel::excel_limpar,
             excel::excel_formatar,
             excel::excel_largura,
+            mail_contas,
+            mail_sugerir,
+            mail_conta_salvar,
+            mail_conta_apagar,
+            mail_pastas,
+            mail_sincronizar,
+            mail_lista,
+            mail_abrir,
+            mail_marcar,
+            mail_mover,
+            mail_enviar,
+            mail_salvar_anexo,
+            abrir_link,
             excel::excel_altura,
             excel::excel_mesclar,
             excel::excel_filtrar,

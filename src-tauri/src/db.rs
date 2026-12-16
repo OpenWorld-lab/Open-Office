@@ -9,6 +9,7 @@ pub const MIGRATIONS: &[&str] = &[
     include_str!("../../database/sqlite/003-tarefas.sql"),
     include_str!("../../database/sqlite/004-calendario.sql"),
     include_str!("../../database/sqlite/005-arquivos.sql"),
+    include_str!("../../database/sqlite/006-mail.sql"),
 ];
 
 pub fn abrir(caminho: &Path) -> rusqlite::Result<Connection> {

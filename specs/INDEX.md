@@ -17,5 +17,6 @@
 | [013-open-word.md](013-open-word.md) | Editor de textos: .docx, .md, página A4 e PDF |
 | [014-open-excel.md](014-open-excel.md) | Planilhas: fórmulas em português, formatação, gráficos, .xlsx e .csv |
 | [015-open-slides.md](015-open-slides.md) | Apresentações: layouts, temas, transições, animações, .pptx e PDF |
+| [016-open-mail.md](016-open-mail.md) | E-mail: contas IMAP/SMTP, pastas, ler, responder, anexos |
 | [PLAN.md](PLAN.md) | Fases de implementação |
-| [../database/sqlite/](../database/sqlite/) | Migrations do banco (001 a 005) |
+| [../database/sqlite/](../database/sqlite/) | Migrations do banco (001 a 006) |

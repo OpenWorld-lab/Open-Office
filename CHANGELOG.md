@@ -1,5 +1,11 @@
 # Registro de decisões
 
+## Open Mail (v0.9.0)
+
+- Novo app: Open Mail, para uma conta que já existe (IMAP e SMTP). Pastas, leitura, responder, responder a todos, encaminhar, anexos, estrela, mover, lixeira, busca e várias contas.
+- A senha vai para o cofre do sistema; as mensagens ficam numa cópia local no banco.
+- Imagens de fora das mensagens não carregam e o HTML abre sem scripts.
+- Decisão: login por senha de app nesta versão; OAuth fica para depois. O Open Teams vem em seguida.
 ## Rodada 3 de recursos (v0.8.0)
 
 - Excel: mesclar células (botão ⊞, Ctrl+Z desfaz) e altura de linha arrastando o número da linha; os dois vão e voltam no .xlsx.
