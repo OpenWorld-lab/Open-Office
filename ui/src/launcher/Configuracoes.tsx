@@ -2,9 +2,11 @@ import { For, Show, createResource, createSignal, onMount } from "solid-js";
 import { ask, open, save } from "@tauri-apps/plugin-dialog";
 import { api, type Info } from "../api";
 import { TEMAS, aplicarTema, eTema, type Tema } from "../kit/tema";
+import { CREDITOS } from "./licencas";
+import { mailApi } from "../mail/api";
 
 export default function Configuracoes(props: { info: Info | null; fechar: () => void }) {
-  const [tema, setTema] = createSignal<Tema>("sistema");
+  const [tema, setTema] = createSignal<Tema>("escuro");
   const [bandeja, setBandeja] = createSignal(true);
   const [copias, { refetch: recarregarCopias }] = createResource(() => api.backups().catch(() => []));
   const [msg, setMsg] = createSignal("");
@@ -108,6 +110,24 @@ export default function Configuracoes(props: { info: Info | null; fechar: () => 
         <p class="sub">
           Open Office {props.info ? `versão ${props.info.versao}` : ""} · parte do Open World. Código aberto, sob MIT ou Apache 2.0.
         </p>
+      </section>
+
+      <section>
+        <h3>Licenças</h3>
+        <p class="sub">O Open Office é feito sobre estes projetos de código aberto. Obrigado a quem cuida deles.</p>
+        <details class="licencas">
+          <summary>Ver os {CREDITOS.length} projetos</summary>
+          <ul>
+            <For each={CREDITOS}>
+              {(c) => (
+                <li>
+                  <a href={c.link} onClick={(e) => { e.preventDefault(); mailApi.abrirLink(c.link).catch((err) => setMsg(String(err))); }}>{c.nome}</a>
+                  <span class="sub">{c.uso} · {c.licenca}</span>
+                </li>
+              )}
+            </For>
+          </ul>
+        </details>
       </section>
     </dialog>
   );

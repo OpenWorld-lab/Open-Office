@@ -2,7 +2,7 @@
 
 O escritório inteiro num programa leve, grátis e de código aberto: notas, tarefas, agenda, textos, planilhas, apresentações, e-mail e conversas. Sem conta nossa e sem coletar nada: seus arquivos ficam no seu computador, com backup todo dia. Só o Open Mail e o Open Teams usam a internet, para falar com a sua conta.
 
-[![Baixar para Windows](https://img.shields.io/badge/Baixar_para_Windows-v0.12.0-2563eb?style=for-the-badge)](https://github.com/OpenWorld-lab/Open-Office/releases/download/v0.12.0/Open.Office_0.12.0_x64-setup.exe) [![Outras versões](https://img.shields.io/badge/Linux_e_outras_vers%C3%B5es-444?style=for-the-badge)](https://github.com/OpenWorld-lab/Open-Office/releases/latest)
+[![Baixar para Windows](https://img.shields.io/badge/Baixar_para_Windows-v0.12.2-2563eb?style=for-the-badge)](https://github.com/OpenWorld-lab/Open-Office/releases/download/v0.12.2/Open.Office_0.12.2_x64-setup.exe) [![Outras versões](https://img.shields.io/badge/Linux_e_outras_vers%C3%B5es-444?style=for-the-badge)](https://github.com/OpenWorld-lab/Open-Office/releases/latest)
 
 ![Launcher do Open Office com os 8 apps](docs/imagens/launcher.png)
 
@@ -31,7 +31,7 @@ O escritório inteiro num programa leve, grátis e de código aberto: notas, tar
 
 Baixe o instalador do seu sistema na [última versão](https://github.com/OpenWorld-lab/Open-Office/releases/latest) ou pela [página do Open Office](https://openworld-zeta.vercel.app/open-office.html):
 
-- **Windows 10 e 11:** [baixar o instalador](https://github.com/OpenWorld-lab/Open-Office/releases/download/v0.12.0/Open.Office_0.12.0_x64-setup.exe) (`Open.Office_0.12.0_x64-setup.exe`, 15 MB) ou o `.msi` na página da versão. Na primeira vez o Windows pode avisar "editor desconhecido": clique em **Mais informações** e **Executar assim mesmo**.
+- **Windows 10 e 11:** [baixar o instalador](https://github.com/OpenWorld-lab/Open-Office/releases/download/v0.12.2/Open.Office_0.12.2_x64-setup.exe) (`Open.Office_0.12.2_x64-setup.exe`, 15 MB) ou o `.msi` na página da versão. Na primeira vez o Windows pode avisar "editor desconhecido": clique em **Mais informações** e **Executar assim mesmo**.
 - **Linux:** `.AppImage`, `.deb` ou `.rpm`.
 - **Mac:** em breve.
 

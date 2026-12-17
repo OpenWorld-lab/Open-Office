@@ -16,7 +16,7 @@ function Quadro(p: { usuario: string; nome: string; rotulo?: string; stream: Med
 }
 
 /** Tela da chamada em grupo: um quadro por pessoa, o seu por último. */
-export default function TelaGrupo(p: { conf: Conferencia; pares: Par[]; nomeSala: string; nomeDe: (u: string) => string; eu: string }) {
+export default function TelaGrupo(p: { conf: Conferencia; pares: Par[]; local: MediaStream | null; nomeSala: string; nomeDe: (u: string) => string; eu: string }) {
   const [mudo, setMudo] = createSignal(false);
   const [camera, setCamera] = createSignal(true);
   const legenda = (f: Par["fase"]) => (f === "em-curso" ? "" : "conectando…");
@@ -26,7 +26,7 @@ export default function TelaGrupo(p: { conf: Conferencia; pares: Par[]; nomeSala
       <div class={"grade-quadros n" + Math.min(p.pares.length + 1, 6)}>
         <Show when={!p.pares.length}><p class="esperando">Esperando mais gente entrar…</p></Show>
         <For each={p.pares}>{(x) => <Quadro usuario={x.usuario} nome={p.nomeDe(x.usuario)} stream={x.remoto} video={p.conf.video} legenda={legenda(x.fase)} />}</For>
-        <Quadro usuario={p.eu} nome={p.nomeDe(p.eu)} rotulo="Você" stream={p.pares && p.conf.local} video={p.conf.video && camera()} eu />
+        <Quadro usuario={p.eu} nome={p.nomeDe(p.eu)} rotulo="Você" stream={p.local} video={p.conf.video && camera()} eu />
       </div>
       <div class="controles-chamada">
         <button class={"redondo" + (mudo() ? " desligado" : "")} aria-pressed={mudo()} aria-label={mudo() ? "Ligar microfone" : "Desligar microfone"} title="Microfone"

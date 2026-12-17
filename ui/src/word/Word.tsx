@@ -45,6 +45,7 @@ export default function Word(props: { caminho: string | null }) {
   const [aberto, setAberto] = createSignal<Aberto | null>(null);
   const [status, setStatus] = createSignal<"salvo" | "editando" | "salvando" | "erro">("salvo");
   const [paginas, setPaginas] = createSignal(1);
+  const [verComentarios, setVerComentarios] = createSignal(false);
   const [palavras, setPalavras] = createSignal(0);
   const [zoom, setZoom] = createSignal(100);
   const [versao, setVersao] = createSignal(0);
@@ -331,7 +332,7 @@ export default function Word(props: { caminho: string | null }) {
   };
 
   return (
-    <div class="word">
+    <div class="word" classList={{ "com-comentarios": !!aberto() && comentarios().length > 0, "com-busca": !!aberto() && !!busca(), "ver-comentarios": verComentarios() }}>
       <Show when={aberto()} fallback={
         <Inicio novo={novo} abrir={abrirArquivo} recentes={recentes() ?? []} rascunhos={rascunhos() ?? []}
           carregar={(c) => tentar(() => carregar(c))} abrirRascunho={abrirRascunho} apagarRascunho={apagarRascunho} />
@@ -347,7 +348,12 @@ export default function Word(props: { caminho: string | null }) {
           <button class="botao primario" onClick={exportarPdf} title="Exportar PDF (Ctrl+P)"><Icone nome="exportar" tamanho={16} /> PDF</button>
         </header>
 
-        <div class="ferramentas" role="toolbar" aria-label="Formatação">
+        <div class="ferramentas" role="toolbar" aria-label="Formatação" ref={(el) => {
+          const medir = () => document.documentElement.style.setProperty("--topo-word", `${el.getBoundingClientRect().bottom}px`);
+          const ro = new ResizeObserver(medir);
+          ro.observe(el);
+          onCleanup(() => ro.disconnect());
+        }}>
           <Botao titulo="Desfazer (Ctrl+Z)" icone="desfazer" fazer={() => ch().undo().run()} />
           <Botao titulo="Refazer (Ctrl+Y)" icone="refazer" fazer={() => ch().redo().run()} />
           <span class="sep" />
@@ -467,6 +473,9 @@ export default function Word(props: { caminho: string | null }) {
         </div>
       </Show>
       <Show when={aberto() && comentarios().length}>
+        <button class="botao botao-comentarios" aria-expanded={verComentarios()} onClick={() => setVerComentarios(!verComentarios())}>
+          {verComentarios() ? "Esconder comentários" : `Comentários (${comentarios().length})`}
+        </button>
         <aside class="painel-comentarios" aria-label="Comentários">
           <h2 class="micro-label">Comentários</h2>
           <For each={comentarios()}>{(c) => (

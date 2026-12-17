@@ -80,3 +80,10 @@
 .copias .botao { height: 28px; }
 .msg { margin-top: 8px; color: var(--text2); }
 .config { max-height: calc(100vh - 40px); overflow-y: auto; }.atualizacao { margin: 24px 0 0; padding: 10px 14px; border-radius: var(--radius-control); background: var(--primary-subtle); color: var(--primary-ink); font-size: var(--text-muted); }
+
+.config .licencas summary { cursor: pointer; color: var(--primary-ink); font-size: var(--text-muted); }
+.config .licencas ul { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; max-height: 240px; overflow-y: auto; }
+.config .licencas li { display: grid; gap: 2px; }
+.config .licencas a { color: var(--text); font-weight: 600; text-decoration: none; }
+.config .licencas a:hover { color: var(--primary-ink); }
+.config .licencas .sub { margin: 0; }

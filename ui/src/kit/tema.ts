@@ -1,8 +1,8 @@
 export type Tema = "sistema" | "escuro" | "claro";
 export const TEMAS: { valor: Tema; nome: string }[] = [
-  { valor: "sistema", nome: "Igual ao sistema" },
   { valor: "escuro", nome: "Escuro" },
   { valor: "claro", nome: "Claro" },
+  { valor: "sistema", nome: "Igual ao sistema" },
 ];
 
 export function eTema(v: unknown): v is Tema {
@@ -16,12 +16,12 @@ export function temaEfetivo(tema: Tema, sistemaEscuro: boolean): "dark" | "light
   return sistemaEscuro ? "dark" : "light";
 }
 
-let atual: Tema = "sistema";
+let atual: Tema = "escuro";
 let mq: MediaQueryList | undefined;
 const pinta = () => document.documentElement.setAttribute("data-theme", temaEfetivo(atual, !!mq?.matches));
 
-/** Aplica o tema agora e, se for "sistema", acompanha quando o computador mudar. */
-export function aplicarTema(tema: Tema = "sistema") {
+/** Escuro é o padrão do Open World; claro e "igual ao sistema" são opcionais. Aplica o tema agora e, se for "sistema", acompanha quando o computador mudar. */
+export function aplicarTema(tema: Tema = "escuro") {
   atual = tema;
   if (!mq) {
     mq = window.matchMedia("(prefers-color-scheme: dark)");

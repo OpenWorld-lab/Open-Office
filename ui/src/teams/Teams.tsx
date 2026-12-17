@@ -77,6 +77,7 @@ export default function Teams() {
   };
   const [conf, setConf] = createSignal<Conferencia | null>(null);
   const [pares, setPares] = createSignal<Par[]>([]);
+  const [minhaCamera, setMinhaCamera] = createSignal<MediaStream | null>(null);
   const [presencas, setPresencas] = createSignal<Record<string, Presenca[]>>({});
   const [agora, setAgora] = createSignal(Date.now());
   const relogio = setInterval(() => setAgora(Date.now()), 15000);
@@ -87,7 +88,7 @@ export default function Teams() {
     if (!s || conf() || lig()) return;
     const ja = naSala(s.id);
     const c = new Conferencia(s.id, ja[0]?.confId ?? Math.random().toString(36).slice(2) + Date.now().toString(36), video, eu()!.usuario, {
-      mudou: () => { setPares(c.lista()); if (!c.ativo && conf() === c) { setConf(null); setPares([]); } },
+      mudou: () => { setPares(c.lista()); setMinhaCamera(c.ativo ? c.local : null); if (!c.ativo && conf() === c) { setConf(null); setPares([]); } },
       aviso: avisar,
     });
     setConf(c);
@@ -342,7 +343,7 @@ export default function Teams() {
           abrir={async (id) => { await recarregarSalas(); setSalaId(id); }} />}
       </Show>
       <Show when={conf()}>
-        {(c) => <TelaGrupo conf={c()} pares={pares()} nomeSala={nomeDe(c().sala)} nomeDe={(u) => u.replace(/^@/, "").split(":")[0]} eu={eu()!.usuario} />}
+        {(c) => <TelaGrupo conf={c()} pares={pares()} local={minhaCamera()} nomeSala={nomeDe(c().sala)} nomeDe={(u) => u.replace(/^@/, "").split(":")[0]} eu={eu()!.usuario} />}
       </Show>
       <Show when={lig()}>
         {(l) => <TelaChamada lig={l()} nome={nomeDe(l().sala)} fase={fase()} local={midia().local} remoto={midia().remoto} />}

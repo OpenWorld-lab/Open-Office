@@ -1,6 +1,15 @@
 # Registro de decisões
 
 
+## Revisão no padrão Open Build (v0.12.2)
+
+- O seu vídeo aparece de verdade no seu quadro da chamada em grupo (a correção da v0.12.1 não pegava).
+- O app abre no tema escuro, como manda o padrão Open World; claro e "igual ao sistema" continuam nas Configurações.
+- Cores e pesos de fonte soltos trocados pelos tokens do padrão em todos os apps.
+- Janela estreita: o Open Mail mantém pastas, lista e leitura lado a lado; o prazo do Open Tasks cabe numa linha; no Open Word a busca e os comentários não cobrem mais a barra nem a página.
+- Nova seção Licenças nas Configurações, com os projetos abertos que o Open Office usa.
+- Prints do README refeitos no tema escuro.
+
 ## Correção na chamada em grupo (v0.12.1)
 
 - O seu próprio vídeo agora aparece no seu quadro durante a chamada em grupo (antes ficavam só as iniciais).

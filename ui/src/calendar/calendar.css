@@ -7,7 +7,7 @@
 .lateral-cal { display: flex; flex-direction: column; gap: 2px; padding: 14px 12px; background: var(--bg2); border-right: 1px solid var(--border); overflow-y: auto; scrollbar-width: thin; }
 .rolagem { scrollbar-width: thin; }
 .marca-cal { display: flex; align-items: center; gap: 8px; padding: 4px 6px 12px; font: 600 var(--text-title) var(--font-bold); }
-.marca-cal svg { color: #e2445c; }
+.marca-cal svg { color: var(--high); }
 .mini-mes { padding: 0 2px 6px; }
 .mini-topo { display: flex; align-items: center; gap: 2px; padding: 0 4px 6px; font-weight: 600; font-size: var(--text-muted); }
 .mini-topo span { flex: 1; }
@@ -26,7 +26,7 @@
 .agenda .nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agenda input { appearance: none; flex: none; width: 15px; height: 15px; margin: 0; border: 2px solid var(--cor); border-radius: 4px; cursor: pointer; }
 .agenda input:checked { background: var(--cor); box-shadow: inset 0 0 0 2px var(--bg2); }
-.erro-agenda { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--danger); color: #fff; font: 700 11px var(--font-bold); }
+.erro-agenda { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--danger); color: #fff; font: 600 11px var(--font-bold); }
 .agendas .acoes { position: absolute; right: 4px; top: 50%; translate: 0 -50%; display: none; gap: 1px; background: var(--surface-hover); border-radius: var(--radius-button); }
 .agendas li:hover .acoes, .agendas li:focus-within .acoes { display: flex; }
 .lateral-cal > .campo { height: 30px; margin: 2px 0; }
@@ -67,8 +67,8 @@
 .dia-mes .mais { align-self: flex-start; padding: 0 6px; border: 0; background: none; color: var(--text2); font: 600 11.5px var(--font-bold); cursor: pointer; }
 .tarefa-chip { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 1px 4px; border-radius: 5px; font-size: 12px; }
 .tarefa-chip:hover { background: var(--surface-hover); }
-.tarefa-chip .bolinha { flex: none; width: 12px; height: 12px; padding: 0; border: 2px solid #1aa3d6; border-radius: 50%; background: transparent; cursor: pointer; }
-.tarefa-chip .bolinha:hover { background: #1aa3d6; }
+.tarefa-chip .bolinha { flex: none; width: 12px; height: 12px; padding: 0; border: 2px solid var(--chart3); border-radius: 50%; background: transparent; cursor: pointer; }
+.tarefa-chip .bolinha:hover { background: var(--chart3); }
 .tarefa-chip .nome { min-width: 0; padding: 0; border: 0; background: none; color: var(--text2); font: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 
 /* Semana e Dia */
