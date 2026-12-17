@@ -658,6 +658,7 @@ try {
   const estados = await launcher.evaluate(() => [window.__biaG.connectionState, window.__caioG.connectionState]);
   ok("entra na chamada em grupo e conecta com as duas pessoas", !!entrouAna && estados.every((e) => e === "connected")
     && (await conversa.locator(".chamada.grupo .quadro").count()) === 3 && (await conversa.locator(".chamada.grupo .quadro:has-text('conectando')").count()) === 0);
+  ok("na chamada em grupo cada um vê o próprio vídeo", await conversa.evaluate(() => document.querySelector(".chamada.grupo .quadro.meu video")?.srcObject?.getVideoTracks().length ?? 0) > 0);
   ok("quem estava liga e quem chegou é chamado", conviteCaio?.conteudo.conf_id === "conf1" && mx.recebidos.some((r) => r.tipo === "m.call.select_answer" && r.conteudo.selected_party_id === "caioG"));
   mx.evento(geral, "caio", GRUPO, { conf_id: "conf1", acao: "saiu", video: true });
   await esperar(1000);

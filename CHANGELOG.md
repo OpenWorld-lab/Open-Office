@@ -1,5 +1,9 @@
 # Registro de decisões
 
+
+## Correção na chamada em grupo (v0.12.1)
+
+- O seu próprio vídeo agora aparece no seu quadro durante a chamada em grupo (antes ficavam só as iniciais).
 ## Chamadas em grupo no Open Teams (v0.12.0)
 
 - Chamadas de voz e vídeo em grupo nos canais, até 6 pessoas, com faixa de "chamada em andamento" e grade de vídeos.

@@ -2,21 +2,15 @@ import { For, Show, createEffect, createSignal } from "solid-js";
 import type { Conferencia, Par } from "./grupo";
 import { corDe, iniciais } from "./texto";
 
-function Quadro(p: { usuario: string; nome: string; stream: MediaStream | null; video: boolean; mudo?: boolean; legenda?: string; eu?: boolean }) {
-  let v: HTMLVideoElement | undefined;
-  let a: HTMLAudioElement | undefined;
-  createEffect(() => {
-    if (v) v.srcObject = p.stream;
-    if (a) a.srcObject = p.stream;
-  });
+function Quadro(p: { usuario: string; nome: string; rotulo?: string; stream: MediaStream | null; video: boolean; legenda?: string; eu?: boolean }) {
   const temVideo = () => p.video && !!p.stream?.getVideoTracks().length;
   return (
     <div class={"quadro" + (p.eu ? " meu" : "")} data-usuario={p.usuario}>
       <Show when={temVideo()} fallback={<span class="avatar-grande" style={{ background: corDe(p.usuario) }}>{iniciais(p.nome)}</span>}>
-        <video ref={v} autoplay playsinline muted={p.eu} />
+        <video ref={(el) => createEffect(() => { el.srcObject = p.stream; el.muted = !!p.eu; })} autoplay playsinline />
       </Show>
-      <Show when={!p.eu && !temVideo()}><audio ref={a} autoplay /></Show>
-      <span class="nome-quadro">{p.nome}{p.legenda ? ` · ${p.legenda}` : ""}</span>
+      <Show when={!p.eu && !temVideo()}><audio ref={(el) => createEffect(() => { el.srcObject = p.stream; })} autoplay /></Show>
+      <span class="nome-quadro">{p.rotulo ?? p.nome}{p.legenda ? ` · ${p.legenda}` : ""}</span>
     </div>
   );
 }
@@ -32,7 +26,7 @@ export default function TelaGrupo(p: { conf: Conferencia; pares: Par[]; nomeSala
       <div class={"grade-quadros n" + Math.min(p.pares.length + 1, 6)}>
         <Show when={!p.pares.length}><p class="esperando">Esperando mais gente entrar…</p></Show>
         <For each={p.pares}>{(x) => <Quadro usuario={x.usuario} nome={p.nomeDe(x.usuario)} stream={x.remoto} video={p.conf.video} legenda={legenda(x.fase)} />}</For>
-        <Quadro usuario={p.eu} nome="Você" stream={p.conf.local} video={p.conf.video && camera()} eu />
+        <Quadro usuario={p.eu} nome={p.nomeDe(p.eu)} rotulo="Você" stream={p.pares && p.conf.local} video={p.conf.video && camera()} eu />
       </div>
       <div class="controles-chamada">
         <button class={"redondo" + (mudo() ? " desligado" : "")} aria-pressed={mudo()} aria-label={mudo() ? "Ligar microfone" : "Desligar microfone"} title="Microfone"
