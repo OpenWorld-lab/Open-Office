@@ -1,6 +1,6 @@
 # Open Office
 
-Notas, tarefas, agenda, textos e, aos poucos, textos, planilhas, apresentações, agenda, e-mail e conversas. Leve, funciona sem internet, sem conta e sem coletar nada: seus dados ficam no seu computador.
+O escritório inteiro num programa leve, grátis e de código aberto: notas, tarefas, agenda, textos, planilhas, apresentações, e-mail e conversas. Sem conta nossa e sem coletar nada: seus arquivos ficam no seu computador, com backup todo dia. Só o Open Mail e o Open Teams usam a internet, para falar com a sua conta.
 
 ![Launcher do Open Office](docs/imagens/launcher-busca.png)
 
@@ -20,14 +20,18 @@ Notas, tarefas, agenda, textos e, aos poucos, textos, planilhas, apresentações
 ![Open Tasks](docs/imagens/tasks-quadro.png)
 ![Open Calendar](docs/imagens/calendar.png)
 ![Open Word](docs/imagens/word.png)
-
 ![Open Excel](docs/imagens/excel.png)
-
 ![Open Slides](docs/imagens/slides.png)
 
 ## Instalar
 
-Baixe o instalador do seu sistema na [última versão](https://github.com/OpenWorld-lab/Open-Office/releases/latest): Windows, Linux ou macOS. Depois de instalado, o Open Office se atualiza sozinho.
+Baixe o instalador do seu sistema na [última versão](https://github.com/OpenWorld-lab/Open-Office/releases/latest) ou pela [página do Open Office](https://openworld-zeta.vercel.app/open-office.html):
+
+- **Windows 10 e 11:** `Open.Office_<versão>_x64-setup.exe` (ou o `.msi`). Na primeira vez o Windows pode avisar "editor desconhecido": clique em **Mais informações** e **Executar assim mesmo**.
+- **Linux:** `.AppImage`, `.deb` ou `.rpm`.
+- **Mac:** em breve.
+
+Depois de instalado, o Open Office se atualiza sozinho.
 
 ## Documentação
 
