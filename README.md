@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/banner.png" alt="Open Office" width="100%"></p>
+
 # Open Office
 
 O escritório inteiro num programa leve, grátis e de código aberto: notas, tarefas, agenda, textos, planilhas, apresentações, e-mail e conversas. Sem conta nossa e sem coletar nada: seus arquivos ficam no seu computador, com backup todo dia. Só o Open Mail e o Open Teams usam a internet, para falar com a sua conta.
