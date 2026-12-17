@@ -31,7 +31,7 @@ O escritório inteiro num programa leve, grátis e de código aberto: notas, tar
 
 ## Instalar
 
-Baixe o instalador do seu sistema na [última versão](https://github.com/OpenWorld-lab/Open-Office/releases/latest) ou pela [página do Open Office](https://openworld-zeta.vercel.app/open-office.html):
+Baixe o instalador do seu sistema na [última versão](https://github.com/OpenWorld-lab/Open-Office/releases/latest) ou pela [página do Open Office](https://open-world-lab.vercel.app/open-office.html):
 
 - **Windows 10 e 11:** [baixar o instalador](https://github.com/OpenWorld-lab/Open-Office/releases/download/v0.12.2/Open.Office_0.12.2_x64-setup.exe) (`Open.Office_0.12.2_x64-setup.exe`, 15 MB) ou o `.msi` na página da versão. Na primeira vez o Windows pode avisar "editor desconhecido": clique em **Mais informações** e **Executar assim mesmo**.
 - **Linux:** `.AppImage`, `.deb` ou `.rpm`.
