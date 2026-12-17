@@ -43,8 +43,17 @@ Conversas e canais pela rede aberta **Matrix**, com criptografia de ponta a pont
 - **Durante:** vídeo da outra pessoa em tela cheia, o seu no canto (espelhado), relógio, microfone, câmera e desligar.
 - Na conversa ficam "começou uma chamada", "recusou" e "Chamada encerrada".
 - Permissão: o sistema pede acesso a microfone e câmera na primeira vez. No Linux, chamadas dependem do WebView do sistema ter WebRTC ligado; se não tiver, aparece o erro.
-- Chamadas em grupo (MatrixRTC) ficam para depois.
+
+## Chamadas em grupo (v0.12)
+
+- Nos canais (e conversas com mais de duas pessoas): 📞 e 🎥 no topo começam ou entram na chamada do canal. Até **6 pessoas**.
+- **Em malha:** cada pessoa conecta direto com cada outra, com o mesmo padrão `m.call.*` das chamadas 1:1, mais `conf_id` (a chamada do grupo) e `invitee` (para quem é cada convite). Não precisa de servidor de mídia.
+- **Presença:** avisos `org.openworld.call.member` na sala (`acao`: `entrou`, `aqui` a cada 60 s, `saiu`; com `conf_id` e `video`). Quem não avisa há 150 s sai da conta. São eventos de mensagem, não de estado, para qualquer membro poder mandar sem permissão extra.
+- **Quem liga para quem:** quem entrou antes liga para quem chegou (empate: o menor endereço liga). Quem chega atende sozinho, sem tocar.
+- **No canal:** faixa "Chamada em grupo com N pessoas" com **Entrar** e **Entrar só com voz**; na conversa ficam "entrou/saiu da chamada em grupo" (os sinais de cada par ficam escondidos).
+- **Durante:** grade com um quadro por pessoa (vídeo ou iniciais, nome, "conectando…"), o seu por último; microfone, câmera e sair.
+- Não fala com as chamadas em grupo de outros apps Matrix (que usam servidor de mídia LiveKit); isso fica para depois.
 
 ## Fora desta versão
 
-- Chamadas em grupo, compartilhar tela, respostas em fio, reações, editar e apagar, digitando…, notificações do sistema, verificação de aparelhos, várias contas, espaços.
+- Chamadas em grupo com outros apps Matrix e com mais de 6 pessoas, compartilhar tela, respostas em fio, reações, editar e apagar, digitando…, notificações do sistema, verificação de aparelhos, várias contas, espaços.

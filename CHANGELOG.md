@@ -1,5 +1,10 @@
 # Registro de decisões
 
+## Chamadas em grupo no Open Teams (v0.12.0)
+
+- Chamadas de voz e vídeo em grupo nos canais, até 6 pessoas, com faixa de "chamada em andamento" e grade de vídeos.
+- Decisão: malha (cada um liga direto para cada outro) sobre o padrão `m.call.*`, sem servidor de mídia; presença por eventos `org.openworld.call.member`. Chamadas em grupo com outros apps Matrix (LiveKit) ficam para depois.
+- Testado com três pessoas e conexões WebRTC de verdade.
 ## Chamadas no Open Teams (v0.11.0)
 
 - Chamadas de voz e vídeo entre duas pessoas nas conversas diretas: tocar, atender (com ou sem vídeo), recusar, microfone, câmera, desligar.

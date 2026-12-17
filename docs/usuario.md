@@ -170,3 +170,4 @@ O Open Slides trabalha direto com arquivos `.pptx` no seu computador.
 - **Mensagens antigas trancadas:** num computador novo, mensagens cifradas de antes aparecem com cadeado. Use 🔑 **Chave de recuperação** (criada no app em que você ligou o backup das chaves).
 - **Sair da conta** (⎋) apaga a cópia das conversas deste computador.
 - **Chamadas:** numa conversa com uma pessoa, 📞 liga só com voz e 🎥 com vídeo. Quando alguém liga, a tela mostra **Atender** ou **Recusar** (numa chamada de vídeo dá para atender só com voz). Durante a chamada: 🎤 microfone, 📷 câmera e ✕ desligar. Na primeira vez o sistema pede permissão para o microfone e a câmera.
+- **Chamada em grupo:** num canal, 📞 (voz) ou 🎥 (vídeo) começa a chamada do canal, até 6 pessoas. Quem estiver no canal vê a faixa **Chamada em grupo** e clica em **Entrar**. O ✕ sai da chamada.

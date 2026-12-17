@@ -6,6 +6,8 @@ import { teamsApi, type Eu, type Msg, type Sala } from "./api";
 import { agrupar, corDe, enderecos, hora, iniciais, juntar, tamanho } from "./texto";
 import { Ligacao, conviteValido, temVideo, type Fase, type Sinal } from "./chamada";
 import TelaChamada from "./TelaChamada";
+import { Conferencia, TIPO, ativos, registrar, type Par, type Presenca } from "./grupo";
+import TelaGrupo from "./TelaGrupo";
 import "./teams.css";
 
 type Dialogo =
@@ -73,7 +75,32 @@ export default function Teams() {
     if (!s || lig()) return;
     void novaLigacao(s.id, video, false, s.id).ligar();
   };
+  const [conf, setConf] = createSignal<Conferencia | null>(null);
+  const [pares, setPares] = createSignal<Par[]>([]);
+  const [presencas, setPresencas] = createSignal<Record<string, Presenca[]>>({});
+  const [agora, setAgora] = createSignal(Date.now());
+  const relogio = setInterval(() => setAgora(Date.now()), 15000);
+  onCleanup(() => clearInterval(relogio));
+  const naSala = (id: string) => ativos(presencas()[id] ?? [], agora()).filter((p) => p.usuario !== eu()?.usuario);
+  const entrarNoGrupo = async (video: boolean) => {
+    const s = sala();
+    if (!s || conf() || lig()) return;
+    const ja = naSala(s.id);
+    const c = new Conferencia(s.id, ja[0]?.confId ?? Math.random().toString(36).slice(2) + Date.now().toString(36), video, eu()!.usuario, {
+      mudou: () => { setPares(c.lista()); if (!c.ativo && conf() === c) { setConf(null); setPares([]); } },
+      aviso: avisar,
+    });
+    setConf(c);
+    try { await c.entrar(presencas()[s.id] ?? []); } catch (e) { avisar(String(e)); setConf(null); }
+  };
   const sinalChegou = (s: Sinal) => {
+    if (s.tipo === TIPO) {
+      setPresencas((p) => ({ ...p, [s.sala]: registrar(p[s.sala] ?? [], s) }));
+      if (conf()?.sala === s.sala) void conf()!.sinal(s);
+      return;
+    }
+    if (s.conteudo?.conf_id) { if (conf()) void conf()!.sinal(s); return; }
+    if (s.conteudo?.invitee && s.conteudo.invitee !== eu()?.usuario) return;
     const atual = lig();
     if (atual && s.conteudo?.call_id === atual.callId) return void atual.sinal(s, eu()?.usuario ?? "");
     if (!conviteValido(s, eu()?.usuario ?? "")) return;
@@ -136,7 +163,7 @@ export default function Teams() {
     const tira3 = await listen<Sinal>("teams-chamada", (e) => sinalChegou(e.payload));
     const visivel = () => marcarLida();
     document.addEventListener("visibilitychange", visivel);
-    onCleanup(() => { tira1(); tira2(); tira3(); lig()?.encerrar(); document.removeEventListener("visibilitychange", visivel); });
+    onCleanup(() => { tira1(); tira2(); tira3(); lig()?.encerrar(); void conf()?.sair(); document.removeEventListener("visibilitychange", visivel); });
   });
 
   const enviar = async () => {
@@ -248,6 +275,10 @@ export default function Teams() {
                       <button class="mini ligar" aria-label="Chamada de voz" title="Chamada de voz" disabled={!!lig()} onClick={() => ligar(false)}>📞</button>
                       <button class="mini ligar" aria-label="Chamada de vídeo" title="Chamada de vídeo" disabled={!!lig()} onClick={() => ligar(true)}>🎥</button>
                     </Show>
+                    <Show when={!s().convite && !(s().direta && s().membros <= 2)}>
+                      <button class="mini ligar" aria-label="Chamada em grupo de voz" title="Chamada em grupo de voz" disabled={!!lig() || !!conf()} onClick={() => entrarNoGrupo(false)}>📞</button>
+                      <button class="mini ligar" aria-label="Chamada em grupo de vídeo" title="Chamada em grupo de vídeo" disabled={!!lig() || !!conf()} onClick={() => entrarNoGrupo(true)}>🎥</button>
+                    </Show>
                     <Show when={!s().convite}>
                       <button class="botao fantasma" onClick={() => setDialogo({ tipo: "convidar" })}>Convidar</button>
                       <button class="botao fantasma" onClick={sairDaSala}>Sair</button>
@@ -260,6 +291,13 @@ export default function Teams() {
                       <div class="acoes"><button class="botao primario" onClick={() => aceitar(s())}>Aceitar</button><button class="botao fantasma" onClick={() => recusar(s())}>Recusar</button></div>
                     </div>
                   }>
+                    <Show when={!conf() && naSala(s().id).length}>
+                      <div class="faixa-grupo" role="status">
+                        <span>🔴 Chamada em grupo com {naSala(s().id).length} {naSala(s().id).length === 1 ? "pessoa" : "pessoas"}</span>
+                        <button class="botao primario" onClick={() => entrarNoGrupo(naSala(s().id).some((p) => p.video))}>Entrar</button>
+                        <button class="botao fantasma" onClick={() => entrarNoGrupo(false)}>Entrar só com voz</button>
+                      </div>
+                    </Show>
                     <div class="linha-tempo" ref={rolagem} onScroll={(e) => { if (e.currentTarget.scrollTop < 60) void carregarAntigas(); }}>
                       <Show when={antes()}><button class="mais-antigas" onClick={carregarAntigas} disabled={carregando()}>{carregando() ? "Carregando…" : "Ver mensagens mais antigas"}</button></Show>
                       <Show when={!msgs().length && !antes()}><p class="inicio-conversa">Este é o começo da conversa.</p></Show>
@@ -302,6 +340,9 @@ export default function Teams() {
       <Show when={dialogo()}>
         {(d) => <DialogoTeams d={d()} sala={sala()} fechar={() => setDialogo(null)} avisar={avisar}
           abrir={async (id) => { await recarregarSalas(); setSalaId(id); }} />}
+      </Show>
+      <Show when={conf()}>
+        {(c) => <TelaGrupo conf={c()} pares={pares()} nomeSala={nomeDe(c().sala)} nomeDe={(u) => u.replace(/^@/, "").split(":")[0]} eu={eu()!.usuario} />}
       </Show>
       <Show when={lig()}>
         {(l) => <TelaChamada lig={l()} nome={nomeDe(l().sala)} fase={fase()} local={midia().local} remoto={midia().remoto} />}

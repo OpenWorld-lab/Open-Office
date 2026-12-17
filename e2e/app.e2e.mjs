@@ -622,7 +622,51 @@ try {
   await conversa.waitForSelector(".chamada", { state: "detached", timeout: 10000 }).catch(() => {});
   await esperar(800);
   ok("quando a outra pessoa desliga, a chamada fecha e fica na conversa", (await conversa.locator(".chamada").count()) === 0 && (await conversa.locator(".evento:has-text('Chamada encerrada')").count()) >= 1);
-  await launcher.evaluate(() => window.__bia.close());  ok("a sessão fica guardada para a próxima vez", existsSync(join(home, "teams-sessao")));
+  await launcher.evaluate(() => window.__bia.close());  // chamada em grupo no canal Geral: Bia já está, Ana entra, depois Caio chega (os dois simulados na outra janela)
+  const GRUPO = "org.openworld.call.member";
+  await conversa.click(".item-sala:has-text('Geral')");
+  mx.evento(geral, "bia", GRUPO, { conf_id: "conf1", acao: "entrou", video: true });
+  await conversa.waitForSelector(".faixa-grupo", { timeout: 15000 }).catch(() => {});
+  ok("canal mostra a chamada em grupo em andamento", (await conversa.locator(".faixa-grupo").innerText().catch(() => "")).includes("1 pessoa"));
+  await conversa.click(".faixa-grupo button:has-text('Entrar') >> nth=0");
+  const entrouAna = await achar(() => mx.recebidos.find((r) => r.tipo === GRUPO && r.conteudo.acao === "entrou"));
+  const ofertaBiaG = await launcher.evaluate(async () => {
+    const pc = new RTCPeerConnection(); window.__biaG = pc;
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+    s.getTracks().forEach((t) => pc.addTrack(t, s));
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise((r) => { const t = setTimeout(r, 3000); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); r(); } }; });
+    return pc.localDescription.sdp;
+  });
+  mx.evento(geral, "bia", "m.call.invite", { call_id: "g-bia", party_id: "biaG", version: "1", lifetime: 60000, conf_id: "conf1", invitee: mx.mxid("ana"), offer: { type: "offer", sdp: ofertaBiaG } });
+  const respAnaBia = await achar(() => mx.recebidos.find((r) => r.tipo === "m.call.answer" && r.conteudo.call_id === "g-bia"));
+  if (respAnaBia) await launcher.evaluate((sdp) => window.__biaG.setRemoteDescription({ type: "answer", sdp }), respAnaBia.conteudo.answer.sdp);
+  mx.evento(geral, "caio", GRUPO, { conf_id: "conf1", acao: "entrou", video: true });
+  const conviteCaio = await achar(() => mx.recebidos.find((r) => r.tipo === "m.call.invite" && r.conteudo.invitee === mx.mxid("caio")));
+  const respCaio = await launcher.evaluate(async (sdp) => {
+    const pc = new RTCPeerConnection(); window.__caioG = pc;
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+    s.getTracks().forEach((t) => pc.addTrack(t, s));
+    await pc.setRemoteDescription({ type: "offer", sdp });
+    await pc.setLocalDescription(await pc.createAnswer());
+    await new Promise((r) => { const t = setTimeout(r, 3000); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); r(); } }; });
+    return pc.localDescription.sdp;
+  }, conviteCaio?.conteudo.offer.sdp ?? "");
+  mx.evento(geral, "caio", "m.call.answer", { call_id: conviteCaio?.conteudo.call_id, party_id: "caioG", version: "1", conf_id: "conf1", answer: { type: "answer", sdp: respCaio } });
+  for (let i = 0; i < 40 && (await conversa.locator(".chamada.grupo .quadro:has-text('conectando')").count()) > 0; i++) await esperar(250);
+  await esperar(500);
+  const estados = await launcher.evaluate(() => [window.__biaG.connectionState, window.__caioG.connectionState]);
+  ok("entra na chamada em grupo e conecta com as duas pessoas", !!entrouAna && estados.every((e) => e === "connected")
+    && (await conversa.locator(".chamada.grupo .quadro").count()) === 3 && (await conversa.locator(".chamada.grupo .quadro:has-text('conectando')").count()) === 0);
+  ok("quem estava liga e quem chegou é chamado", conviteCaio?.conteudo.conf_id === "conf1" && mx.recebidos.some((r) => r.tipo === "m.call.select_answer" && r.conteudo.selected_party_id === "caioG"));
+  mx.evento(geral, "caio", GRUPO, { conf_id: "conf1", acao: "saiu", video: true });
+  await esperar(1000);
+  ok("quem sai some da grade", (await conversa.locator(".chamada.grupo .quadro").count()) === 2);
+  await conversa.click(".chamada.grupo button[aria-label='Sair da chamada']");
+  await esperar(800);
+  ok("sair da chamada em grupo desliga e avisa o canal", (await conversa.locator(".chamada").count()) === 0
+    && mx.recebidos.some((r) => r.tipo === "m.call.hangup" && r.conteudo.call_id === "g-bia") && mx.recebidos.some((r) => r.tipo === GRUPO && r.conteudo.acao === "saiu"));
+  await launcher.evaluate(() => { window.__biaG.close(); window.__caioG.close(); });  ok("a sessão fica guardada para a próxima vez", existsSync(join(home, "teams-sessao")));
   const depois = await conversa.evaluate(() => window.__TAURI_INTERNALS__.invoke("teams_sair", {}).then(() => window.__TAURI_INTERNALS__.invoke("teams_estado", {})));
   ok("sair da conta apaga a sessão e a cópia local", depois === null && !existsSync(join(home, "teams-sessao")) && !existsSync(join(home, "teams")));
   if (mx.desconhecidos.size) console.log("rotas Matrix sem resposta:", [...mx.desconhecidos].join(", "));

@@ -21,6 +21,8 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 
 const COFRE: &str = "Open Office Teams";
+/// Aviso de quem entrou, saiu ou continua numa chamada em grupo (evento de mensagem, não de estado: qualquer membro pode mandar).
+pub const GRUPO: &str = "org.openworld.call.member";
 
 #[derive(Default)]
 pub struct Teams {
@@ -302,7 +304,7 @@ pub struct Sinal {
 pub fn sinal_de_chamada(json: &str) -> Option<Sinal> {
     let v: serde_json::Value = serde_json::from_str(json).ok()?;
     let tipo = v.get("type")?.as_str()?;
-    if !tipo.starts_with("m.call.") {
+    if !tipo.starts_with("m.call.") && tipo != GRUPO {
         return None;
     }
     Some(Sinal {
@@ -315,7 +317,7 @@ pub fn sinal_de_chamada(json: &str) -> Option<Sinal> {
 }
 
 pub async fn sinalizar(c: &Client, id: &str, tipo: &str, conteudo: serde_json::Value) -> Result<(), String> {
-    if !tipo.starts_with("m.call.") {
+    if !tipo.starts_with("m.call.") && tipo != GRUPO {
         return Err("tipo de sinal inválido".into());
     }
     sala_de(c, id)?.send_raw(tipo, conteudo).await.map_err(erro)?;
@@ -485,6 +487,8 @@ pub fn converter(ev: &AnySyncTimelineEvent, eu: &str) -> Option<Msg> {
                 outro => base("texto", outro.body().to_string(), None),
             }),
             AnySyncMessageLikeEvent::RoomEncrypted(_) => Some(base("fechada", String::new(), None)),
+            // convites entre pares de uma chamada em grupo não aparecem um por um
+            AnySyncMessageLikeEvent::CallInvite(SyncMessageLikeEvent::Original(o)) if o.content.invitee.is_some() => None,
             AnySyncMessageLikeEvent::CallInvite(SyncMessageLikeEvent::Original(o)) => {
                 let tipo = if o.content.offer.sdp.contains("m=video") { "vídeo" } else { "voz" };
                 Some(base("evento", format!("{} começou uma chamada de {tipo}", parte_local(&autor)), None))
@@ -527,7 +531,29 @@ pub async fn mensagens(c: &Client, id: &str, antes: Option<String>) -> Result<Pa
     let eu = c.user_id().map(|u| u.to_string()).unwrap_or_default();
     let mut nomes = std::collections::HashMap::<String, String>::new();
     let mut msgs = Vec::new();
+    let mut do_grupo = std::collections::HashSet::<String>::new();
     for ev in m.chunk.iter().rev() {
+        if let Some(s) = sinal_de_chamada(ev.raw().json().get()) {
+            let call = s.conteudo.get("call_id").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+            if s.conteudo.get("conf_id").is_some() && !call.is_empty() {
+                do_grupo.insert(call.clone());
+            }
+            if do_grupo.contains(&call) && s.tipo != GRUPO {
+                continue;
+            }
+            if s.tipo == GRUPO {
+                let acao = s.conteudo.get("acao").and_then(|v| v.as_str()).unwrap_or_default();
+                let quem = parte_local(&s.remetente);
+                let texto = match acao {
+                    "entrou" => format!("{quem} entrou na chamada em grupo"),
+                    "saiu" => format!("{quem} saiu da chamada em grupo"),
+                    _ => continue,
+                };
+                let id = ev.event_id().map(|e| e.to_string()).unwrap_or_default();
+                msgs.push(Msg { id, nome_autor: quem, autor: s.remetente, ts: s.ts, tipo: "evento".into(), texto, arquivo: None, minha: false });
+                continue;
+            }
+        }
         let Ok(a) = ev.raw().deserialize() else { continue };
         let Some(mut x) = converter(&a, &eu) else { continue };
         if !nomes.contains_key(&x.autor) {

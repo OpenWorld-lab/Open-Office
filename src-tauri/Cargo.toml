@@ -1,6 +1,6 @@
 [package]
 name = "open-office"
-version = "0.11.0"
+version = "0.12.0"
 description = "Open Office: produtividade local-first da Open World"
 edition = "2021"
 license = "MIT OR Apache-2.0"

@@ -16,6 +16,9 @@ export function conviteValido(s: Sinal, eu: string, agora = Date.now()): boolean
   return agora - s.ts < vida;
 }
 
+/** Numa chamada em grupo, cada par tem sua ligação, todas com o mesmo microfone/câmera. */
+export type Grupo = { confId: string; invitee?: string; local: MediaStream };
+
 type Ouvintes = {
   fase: (f: Fase, motivo?: string) => void;
   midia: (local: MediaStream | null, remoto: MediaStream) => void;
@@ -43,6 +46,7 @@ export class Ligacao {
     readonly outro: string,
     private ouvir: Ouvintes,
     convite?: Sinal,
+    readonly grupo?: Grupo,
   ) {
     this.callId = convite?.conteudo.call_id ?? novoId();
     this.fase = entrada ? "tocando" : "chamando";
@@ -55,7 +59,8 @@ export class Ligacao {
   }
 
   private mandar(tipo: string, extra: Record<string, unknown>) {
-    return teamsApi.sinalizar(this.sala, tipo, { call_id: this.callId, party_id: this.partyId, version: "1", ...extra });
+    const g = this.grupo ? { conf_id: this.grupo.confId, ...(tipo === "m.call.invite" && this.grupo.invitee ? { invitee: this.grupo.invitee } : {}) } : {};
+    return teamsApi.sinalizar(this.sala, tipo, { call_id: this.callId, party_id: this.partyId, version: "1", ...g, ...extra });
   }
 
   private mudar(f: Fase, motivo?: string) {
@@ -68,7 +73,7 @@ export class Ligacao {
     const iceServers: RTCIceServer[] = turn?.uris.length ? [{ urls: turn.uris, username: turn.usuario, credential: turn.senha }] : [];
     const pc = new RTCPeerConnection({ iceServers });
     this.pc = pc;
-    this.local = await navigator.mediaDevices.getUserMedia({ audio: true, video });
+    this.local = this.grupo?.local ?? (await navigator.mediaDevices.getUserMedia({ audio: true, video }));
     for (const t of this.local.getTracks()) pc.addTrack(t, this.local);
     pc.ontrack = (e) => { if (!this.remoto.getTracks().includes(e.track)) this.remoto.addTrack(e.track); this.ouvir.midia(this.local, this.remoto); };
     pc.onicecandidate = (e) => {
@@ -184,7 +189,7 @@ export class Ligacao {
     if (this.fase === "fim") return;
     clearTimeout(this.prazo);
     clearTimeout(this.envio);
-    this.local?.getTracks().forEach((t) => t.stop());
+    if (!this.grupo) this.local?.getTracks().forEach((t) => t.stop());
     this.pc?.close();
     this.mudar("fim", motivo);
   }
